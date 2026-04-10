@@ -3,25 +3,29 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRegistration } from '@/lib/registration-context';
-import { RegistrationLayout } from '@/components/registration/registration-layout';
+import { RegistrationLayout, StepPageHeader } from '@/components/registration/registration-layout';
+import {
+  PaymentDetailItem,
+  PaymentMethodOption,
+  formatPaymentMethod,
+} from '@/components/registration/payment-support';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
+  CardSection,
 } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
 import { LoadingScreen, LoadingOverlay } from '@/components/ui/spinner';
-import { CreditCard, Smartphone, CheckCircle2 } from 'lucide-react';
+import { CreditCard, CheckCircle2, ArrowRight, Shield } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { Payment } from '@/types/database';
+import { calculatePaymentAmount, getPaymentConfig } from '@/lib/payments/config';
 
-const PAYMENT_AMOUNT = 150000; // UGX
-const SURCHARGE_PERCENT = 2.5;
-const SURCHARGE = Math.round(PAYMENT_AMOUNT * (SURCHARGE_PERCENT / 100));
-const TOTAL_AMOUNT = PAYMENT_AMOUNT + SURCHARGE;
+const paymentConfig = getPaymentConfig('functional_fees');
+const paymentAmounts = calculatePaymentAmount('functional_fees');
 
 export default function FunctionalFeesPage() {
   const { student, verificationState, isLoading, refreshState } = useRegistration();
@@ -29,6 +33,7 @@ export default function FunctionalFeesPage() {
   const [isInitiating, setIsInitiating] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<'mtn' | 'airtel'>('mtn');
   const router = useRouter();
   const supabase = createClient();
 
@@ -44,7 +49,7 @@ export default function FunctionalFeesPage() {
         .eq('payment_type', 'functional_fees')
         .order('created_at', { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (data) {
         setPayment(data);
@@ -74,8 +79,9 @@ export default function FunctionalFeesPage() {
         body: JSON.stringify({
           studentId: student.id,
           paymentType: 'functional_fees',
-          amount: PAYMENT_AMOUNT,
-          surcharge: SURCHARGE,
+          amount: paymentAmounts.baseAmount,
+          surcharge: paymentAmounts.surcharge,
+          paymentMethod: selectedMethod,
         }),
       });
 
@@ -88,6 +94,10 @@ export default function FunctionalFeesPage() {
       // Redirect to Pesapal payment page
       if (data.redirectUrl) {
         window.location.href = data.redirectUrl;
+      } else {
+        throw new Error(
+          'Payment session was created but no checkout link was returned. Please try again.'
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to initiate payment');
@@ -120,7 +130,7 @@ export default function FunctionalFeesPage() {
         .from('payments')
         .select('*')
         .eq('id', payment.id)
-        .single();
+        .maybeSingle();
 
       if (updatedPayment) {
         const paymentData = updatedPayment as Payment;
@@ -145,6 +155,14 @@ export default function FunctionalFeesPage() {
   const isProcessing = payment?.status === 'processing';
   const isCompleted = payment?.status === 'completed';
   const isFailed = payment?.status === 'failed';
+  const paymentMetadata = (payment?.metadata || {}) as Record<string, unknown>;
+  const selectedMethodLabel = formatPaymentMethod(
+    typeof paymentMetadata.selected_method === 'string'
+      ? paymentMetadata.selected_method
+      : selectedMethod
+  );
+  const transactionReference =
+    payment?.payment_reference || payment?.pesapal_tracking_id || payment?.pesapal_order_id;
 
   return (
     <RegistrationLayout
@@ -155,170 +173,245 @@ export default function FunctionalFeesPage() {
       {isInitiating && <LoadingOverlay message="Connecting to payment gateway..." />}
 
       <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-semibold text-[var(--foreground)]">
-            Functional Fees Payment
-          </h2>
-          <p className="text-[var(--muted)] mt-1">
-            Pay your functional fees via Mobile Money to proceed with registration.
-          </p>
-        </div>
+        {/* Page Header */}
+        <StepPageHeader
+          title="Functional Fees Payment"
+          description="Pay your functional fees via Mobile Money to proceed with your registration."
+          icon={<CreditCard className="w-7 h-7" />}
+        />
 
+        {/* Error Alert */}
         {error && (
           <Alert variant="error" onDismiss={() => setError(null)}>
             {error}
           </Alert>
         )}
 
-        {/* Payment Summary Card */}
-        <Card variant="bordered">
-          <CardHeader>
-            <CardTitle className="text-lg">Payment Summary</CardTitle>
-          </CardHeader>
+        <Card className="bg-gradient-to-br from-[var(--avocado-50)] to-white border-[var(--avocado-100)]">
           <CardContent className="space-y-4">
-            <div className="flex justify-between items-center py-2 border-b border-[var(--border)]">
-              <span className="text-[var(--muted)]">Functional Fees</span>
-              <span className="font-medium">UGX {PAYMENT_AMOUNT.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between items-center py-2 border-b border-[var(--border)]">
-              <span className="text-[var(--muted)]">
-                Service Charge ({SURCHARGE_PERCENT}%)
-              </span>
-              <span className="font-medium">UGX {SURCHARGE.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between items-center py-2">
-              <span className="font-semibold text-[var(--foreground)]">Total</span>
-              <span className="text-xl font-bold text-[var(--avocado-700)]">
-                UGX {TOTAL_AMOUNT.toLocaleString()}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Payment Methods */}
-        <Card variant="default">
-          <CardHeader>
-            <CardTitle className="text-lg">Payment Method</CardTitle>
-            <CardDescription>
-              Select your preferred Mobile Money provider
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4">
-              <PaymentMethodCard
-                name="MTN MoMo"
-                color="#ffcc00"
-                textColor="#000"
-                selected
-              />
-              <PaymentMethodCard
-                name="Airtel Money"
-                color="#ff0000"
-                textColor="#fff"
-              />
-            </div>
-            <p className="text-sm text-[var(--muted)] mt-4 text-center">
-              You will be redirected to complete payment on the Pesapal secure gateway.
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Status & Actions */}
-        {isCompleted ? (
-          <Card variant="success">
-            <CardContent className="flex items-center gap-4 py-4">
-              <CheckCircle2 className="w-8 h-8 text-green-500" />
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="font-semibold text-green-800">Payment Successful</p>
-                <p className="text-sm text-green-700">
-                  Reference: {payment?.payment_reference || payment?.pesapal_tracking_id}
+                <p className="text-xs uppercase tracking-[0.12em] text-[var(--avocado-700)]">
+                  Fee Destination
                 </p>
+                <h3 className="mt-1 text-xl font-semibold text-[var(--foreground)]">
+                  {paymentConfig.name}
+                </h3>
+                <p className="mt-2 max-w-xl text-sm text-[var(--muted)]">
+                  {paymentConfig.purpose}
+                </p>
+              </div>
+              <div className="rounded-[var(--radius-lg)] bg-white px-4 py-3 shadow-[var(--shadow-sm)]">
+                <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
+                  Amount Due
+                </p>
+                <p className="mt-1 text-2xl font-bold text-[var(--avocado-700)]">
+                  UGX {paymentAmounts.totalAmount.toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <PaymentDetailItem
+                label="Beneficiary"
+                value={paymentConfig.beneficiary}
+                emphasis
+              />
+              <PaymentDetailItem
+                label="Settlement Account"
+                value={`${paymentConfig.destinationAccountLabel} - ${paymentConfig.destinationAccountHint}`}
+              />
+            </div>
+
+            <Alert variant="info" size="sm">
+              {paymentConfig.separationNote}
+            </Alert>
+          </CardContent>
+        </Card>
+
+        {/* Success State */}
+        {isCompleted && (
+          <Card variant="success">
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+                  <CheckCircle2 className="w-6 h-6 text-green-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-semibold text-green-800">Payment Successful</p>
+                  <p className="text-sm text-green-700">
+                    Your functional fees have been confirmed.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <PaymentDetailItem
+                  label="Payment Method"
+                  value={selectedMethodLabel}
+                />
+                <PaymentDetailItem
+                  label="Reference"
+                  value={transactionReference || 'Awaiting reference'}
+                  emphasis
+                />
               </div>
             </CardContent>
           </Card>
-        ) : isProcessing ? (
+        )}
+
+        {/* Processing State */}
+        {isProcessing && (
           <Card variant="warning">
-            <CardContent className="py-4">
-              <p className="font-semibold text-amber-800 mb-2">Payment Processing</p>
-              <p className="text-sm text-amber-700 mb-4">
-                Your payment is being processed. This may take a few moments.
-              </p>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                  <div className="w-5 h-5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
+                </div>
+                <div>
+                  <p className="font-semibold text-amber-800">Payment Processing</p>
+                  <p className="text-sm text-amber-700">
+                    Pesapal has received your request and we are waiting for final confirmation.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <PaymentDetailItem
+                  label="Payment Method"
+                  value={selectedMethodLabel}
+                />
+                <PaymentDetailItem
+                  label="Tracking Reference"
+                  value={transactionReference || 'Pending gateway reference'}
+                  emphasis
+                />
+              </div>
               <Button
                 variant="secondary"
                 onClick={checkPaymentStatus}
                 isLoading={isChecking}
+                fullWidth
               >
-                Check Status
+                Check Payment Status
               </Button>
             </CardContent>
           </Card>
-        ) : isFailed ? (
+        )}
+
+        {/* Failed State */}
+        {isFailed && (
           <Card variant="error">
-            <CardContent className="py-4">
-              <p className="font-semibold text-red-800 mb-2">Payment Failed</p>
-              <p className="text-sm text-red-700 mb-4">
+            <CardContent className="space-y-4">
+              <p className="font-semibold text-red-800">Payment Failed</p>
+              <p className="text-sm text-red-700">
                 Your payment could not be processed. Please try again.
               </p>
-              <Button onClick={initiatePayment} isLoading={isInitiating}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <PaymentDetailItem
+                  label="Payment Method"
+                  value={selectedMethodLabel}
+                />
+                <PaymentDetailItem
+                  label="Last Reference"
+                  value={transactionReference || 'No reference captured'}
+                />
+              </div>
+              <Button onClick={initiatePayment} isLoading={isInitiating} fullWidth>
                 Retry Payment
               </Button>
             </CardContent>
           </Card>
-        ) : (
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={initiatePayment}
-            isLoading={isInitiating}
-            leftIcon={<CreditCard className="w-5 h-5" />}
-          >
-            Pay UGX {TOTAL_AMOUNT.toLocaleString()}
-          </Button>
+        )}
+
+        {/* Payment Form - Only show when pending */}
+        {isPending && (
+          <>
+            {/* Payment Summary Card */}
+            <Card variant="elevated">
+              <CardHeader noBorder>
+                <CardTitle size="sm">Payment Summary</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardSection>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[var(--muted)]">{paymentConfig.name}</span>
+                    <span className="font-medium">
+                      UGX {paymentAmounts.baseAmount.toLocaleString()}
+                    </span>
+                  </div>
+                </CardSection>
+                <CardSection>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[var(--muted)]">
+                      Service Charge ({paymentConfig.surchargePercent}%)
+                    </span>
+                    <span className="font-medium">
+                      UGX {paymentAmounts.surcharge.toLocaleString()}
+                    </span>
+                  </div>
+                </CardSection>
+                <div className="flex justify-between items-center pt-4">
+                  <span className="text-lg font-semibold text-[var(--foreground)]">Total</span>
+                  <span className="text-2xl font-bold text-[var(--avocado-700)]">
+                    UGX {paymentAmounts.totalAmount.toLocaleString()}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Payment Method Selection */}
+            <Card>
+              <CardHeader noBorder>
+                <CardTitle size="sm">Select Payment Method</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <PaymentMethodOption
+                  name="MTN Mobile Money"
+                  icon="mtn"
+                  selected={selectedMethod === 'mtn'}
+                  onClick={() => setSelectedMethod('mtn')}
+                />
+                <PaymentMethodOption
+                  name="Airtel Money"
+                  icon="airtel"
+                  selected={selectedMethod === 'airtel'}
+                  onClick={() => setSelectedMethod('airtel')}
+                />
+                
+                {/* Security note */}
+                <div className="flex items-center gap-2 pt-3 text-[var(--muted)]">
+                  <Shield className="w-4 h-4" />
+                  <p className="text-xs">
+                    Secured by Pesapal. Your payment details are encrypted.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Pay Button */}
+            <Button
+              size="xl"
+              fullWidth
+              onClick={initiatePayment}
+              isLoading={isInitiating}
+              rightIcon={<ArrowRight className="w-5 h-5" />}
+            >
+              Pay UGX {paymentAmounts.totalAmount.toLocaleString()}
+            </Button>
+          </>
         )}
 
         {/* Continue button if completed */}
         {isCompleted && (
           <Button
-            size="lg"
-            className="w-full"
+            size="xl"
+            fullWidth
             onClick={() => router.push('/registration/step-2-guild-fees')}
+            rightIcon={<ArrowRight className="w-5 h-5" />}
           >
             Continue to Guild Fees
           </Button>
         )}
       </div>
     </RegistrationLayout>
-  );
-}
-
-function PaymentMethodCard({
-  name,
-  color,
-  textColor,
-  selected = false,
-}: {
-  name: string;
-  color: string;
-  textColor: string;
-  selected?: boolean;
-}) {
-  return (
-    <div
-      className={`
-        p-4 rounded-[var(--radius-md)] border-2 flex items-center justify-center gap-2
-        ${selected ? 'border-[var(--avocado-500)]' : 'border-[var(--border)]'}
-        cursor-pointer transition-all hover:border-[var(--avocado-300)]
-      `}
-    >
-      <Smartphone
-        className="w-5 h-5"
-        style={{ color: selected ? color : 'var(--muted)' }}
-      />
-      <span
-        className={`font-medium ${selected ? 'text-[var(--foreground)]' : 'text-[var(--muted)]'}`}
-      >
-        {name}
-      </span>
-    </div>
   );
 }

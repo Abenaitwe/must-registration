@@ -20,7 +20,6 @@ import {
   GraduationCap,
   Search,
   CheckCircle2,
-  AlertCircle,
   Upload,
   FileText,
 } from 'lucide-react';
@@ -59,7 +58,7 @@ export default function AcademicVerificationPage() {
         .from('student_academic_verifications')
         .select('*')
         .eq('student_id', student.id)
-        .single();
+        .maybeSingle();
 
       if (data) {
         const verificationData = data as StudentAcademicVerification;
@@ -100,9 +99,9 @@ export default function AcademicVerificationPage() {
           .select('*')
           .eq('index_number', s4Index.trim().toUpperCase())
           .eq('exam_level', 'S4')
-          .single();
+          .maybeSingle();
 
-        if (s4Error && s4Error.code !== 'PGRST116') {
+        if (s4Error) {
           console.error('S4 search error:', s4Error);
         }
 
@@ -119,9 +118,9 @@ export default function AcademicVerificationPage() {
           .select('*')
           .eq('index_number', s6Index.trim().toUpperCase())
           .eq('exam_level', 'S6')
-          .single();
+          .maybeSingle();
 
-        if (s6Error && s6Error.code !== 'PGRST116') {
+        if (s6Error) {
           console.error('S6 search error:', s6Error);
         }
 

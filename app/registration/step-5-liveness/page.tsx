@@ -10,7 +10,6 @@ import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
 } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
@@ -25,7 +24,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import type { Image, LivenessEvent } from '@/types/database';
+import type { LivenessEvent } from '@/types/database';
 
 type LivenessAction = 'blink' | 'smile';
 
@@ -73,7 +72,7 @@ export default function LivenessPage() {
         .eq('image_type', 'id_photo')
         .order('created_at', { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (imageData) {
         const image = imageData as { storage_path: string };
@@ -90,8 +89,13 @@ export default function LivenessPage() {
 
   // Check if already completed
   useEffect(() => {
-    if (verificationState?.step_5_liveness === 'completed') {
+    if (verificationState?.completed_at) {
       router.replace('/registration/complete');
+      return;
+    }
+
+    if (verificationState?.step_5_liveness === 'completed') {
+      router.replace('/registration/final-confirmation');
     }
   }, [verificationState, router]);
 
@@ -232,7 +236,7 @@ export default function LivenessPage() {
         .select('id')
         .eq('student_id', student.id)
         .eq('image_type', 'id_photo')
-        .single();
+        .maybeSingle();
 
       const idPhotoRecord = idPhotoImage as { id: string } | null;
 
@@ -247,19 +251,11 @@ export default function LivenessPage() {
         liveness_events: livenessEvents,
       } as never);
 
-      // Generate registration token
-      const registrationToken = `MUST-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
-
-      await supabase
-        .from('students')
-        .update({ registration_token: registrationToken } as never)
-        .eq('id', student.id);
-
-      // Update step status and mark as complete
+      // Update step status and move to final confirmation
       await updateStepStatus(5, 'completed');
       await refreshState();
 
-      router.push('/registration/complete');
+      router.push('/registration/final-confirmation');
     } catch (err) {
       console.error('Submit error:', err);
       setError(err instanceof Error ? err.message : 'Failed to save verification');
@@ -289,7 +285,7 @@ export default function LivenessPage() {
       verificationState={verificationState ?? undefined}
       studentName={student?.full_name}
     >
-      {isSubmitting && <LoadingOverlay message="Completing verification..." />}
+      {isSubmitting && <LoadingOverlay message="Saving verification..." />}
 
       <div className="space-y-6">
         <div>
@@ -479,7 +475,7 @@ export default function LivenessPage() {
                 rightIcon={<ArrowRight className="w-4 h-4" />}
                 className="flex-1"
               >
-                Complete Registration
+                Continue to Final Review
               </Button>
             </>
           )}

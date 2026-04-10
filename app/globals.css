@@ -1,43 +1,57 @@
 @import "tailwindcss";
 
 :root {
-  /* Avocado Color Palette */
-  --avocado-900: #1a3a1a;
-  --avocado-800: #234d23;
-  --avocado-700: #2d5f2d;
-  --avocado-600: #3d7a3d;
-  --avocado-500: #4a8f4a;
-  --avocado-400: #6aab6a;
-  --avocado-300: #8fc78f;
-  --avocado-200: #b5deb5;
-  --avocado-100: #d8f0d8;
+  /* ===== AVOCADO COLOR PALETTE ===== */
+  /* Deep avocado green (primary) - skin/darker tones */
+  --avocado-950: #0d1f0d;
+  --avocado-900: #142914;
+  --avocado-800: #1e3d1e;
+  --avocado-700: #2a5a2a;
+  --avocado-600: #3a7a3a;
+  --avocado-500: #4a9a4a;
+
+  /* Soft light green (secondary) - lighter tones */
+  --avocado-400: #6ab86a;
+  --avocado-300: #8ed08e;
+  --avocado-200: #b8e4b8;
+  --avocado-100: #d8f2d8;
   --avocado-50: #f0f9f0;
+  --avocado-25: #f8fcf8;
 
   /* Yellow-green accents (avocado flesh) */
-  --flesh-600: #7a8c23;
-  --flesh-500: #96ab2d;
-  --flesh-400: #b2c94a;
-  --flesh-300: #ccd96b;
-  --flesh-200: #e3eb9c;
-  --flesh-100: #f4f7d8;
+  --flesh-700: #5a6b18;
+  --flesh-600: #6d8220;
+  --flesh-500: #849c2a;
+  --flesh-400: #a3bf3d;
+  --flesh-300: #c2da5a;
+  --flesh-200: #dced8a;
+  --flesh-100: #eef6c4;
+  --flesh-50: #f9fce8;
 
-  /* Pit brown (subtle accents) */
-  --pit-700: #4a3728;
-  --pit-600: #5c4532;
+  /* Pit brown (subtle warm accents) */
+  --pit-800: #3d2e20;
+  --pit-700: #4a3828;
+  --pit-600: #5c4632;
   --pit-500: #735a44;
+  --pit-400: #8a7058;
 
-  /* Semantic colors */
+  /* ===== SEMANTIC COLORS ===== */
   --background: #ffffff;
+  --background-subtle: var(--avocado-25);
+  --background-muted: var(--avocado-50);
   --foreground: #1a1a1a;
+  --foreground-secondary: #3d3d3d;
   --muted: #6b7280;
   --muted-foreground: #9ca3af;
-  --border: #e5e7eb;
-  --input-border: #d1d5db;
+  --border: #e8e8e8;
+  --border-subtle: #f0f0f0;
+  --input-border: #d4d4d4;
   --ring: var(--avocado-500);
 
   /* Primary (deep avocado green) */
   --primary: var(--avocado-700);
   --primary-hover: var(--avocado-600);
+  --primary-active: var(--avocado-800);
   --primary-foreground: #ffffff;
 
   /* Secondary (soft light green) */
@@ -46,36 +60,88 @@
   --secondary-foreground: var(--avocado-800);
 
   /* Accent (muted yellow-green) */
-  --accent: var(--flesh-200);
-  --accent-foreground: var(--flesh-600);
+  --accent: var(--flesh-100);
+  --accent-hover: var(--flesh-200);
+  --accent-foreground: var(--flesh-700);
 
-  /* Status colors */
-  --success: #22c55e;
-  --success-bg: #dcfce7;
-  --warning: #f59e0b;
-  --warning-bg: #fef3c7;
-  --error: #ef4444;
-  --error-bg: #fee2e2;
+  /* Status colors - refined */
+  --success: #16a34a;
+  --success-light: #22c55e;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --warning: #d97706;
+  --warning-light: #f59e0b;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
 
-  /* Border radius - Apple style */
+  --error: #dc2626;
+  --error-light: #ef4444;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+
+  --info: #0284c7;
+  --info-light: #0ea5e9;
+  --info-bg: #f0f9ff;
+  --info-border: #bae6fd;
+
+  /* ===== SHADOWS - Apple-style subtle depth ===== */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.1), 0 8px 16px rgba(0, 0, 0, 0.06);
+
+  /* Colored shadows for depth */
+  --shadow-primary: 0 4px 14px rgba(42, 90, 42, 0.25);
+  --shadow-primary-lg: 0 8px 24px rgba(42, 90, 42, 0.3);
+
+  /* ===== BORDER RADIUS - Apple style ===== */
+  --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* ===== SPACING SCALE ===== */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ===== TRANSITIONS ===== */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ===== Z-INDEX SCALE ===== */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 400;
+  --z-modal: 500;
+  --z-toast: 600;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  
+  /* Apple SF Pro style font stack */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
 
   /* Custom colors for Tailwind */
+  --color-avocado-25: var(--avocado-25);
   --color-avocado-50: var(--avocado-50);
   --color-avocado-100: var(--avocado-100);
   --color-avocado-200: var(--avocado-200);
@@ -86,16 +152,22 @@
   --color-avocado-700: var(--avocado-700);
   --color-avocado-800: var(--avocado-800);
   --color-avocado-900: var(--avocado-900);
+  --color-avocado-950: var(--avocado-950);
 
+  --color-flesh-50: var(--flesh-50);
   --color-flesh-100: var(--flesh-100);
   --color-flesh-200: var(--flesh-200);
   --color-flesh-300: var(--flesh-300);
   --color-flesh-400: var(--flesh-400);
   --color-flesh-500: var(--flesh-500);
   --color-flesh-600: var(--flesh-600);
+  --color-flesh-700: var(--flesh-700);
 }
 
-* {
+/* ===== BASE STYLES ===== */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -104,70 +176,238 @@
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+  font-size: 16px;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  line-height: 1.6;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  line-height: 1.5;
   min-height: 100vh;
+  min-height: 100dvh;
+  letter-spacing: -0.011em;
 }
 
-/* Focus states - Apple style ring */
+/* ===== TYPOGRAPHY SCALE ===== */
+.text-display {
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.text-title-1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.text-title-2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.018em;
+}
+
+.text-title-3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.text-headline {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.text-body {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: -0.011em;
+}
+
+.text-body-emphasis {
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.011em;
+}
+
+.text-callout {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: -0.009em;
+}
+
+.text-subhead {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.006em;
+}
+
+.text-footnote {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: -0.003em;
+}
+
+.text-caption {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.text-caption-emphasis {
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+/* ===== FOCUS STATES - Apple style ring ===== */
 *:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--avocado-200), 0 0 0 1px var(--avocado-500);
 }
 
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
-}
-
-/* Selection color */
+/* ===== SELECTION ===== */
 ::selection {
   background-color: var(--avocado-200);
   color: var(--avocado-900);
 }
 
-/* Button base styles */
+/* ===== SCROLLBAR - Minimal Apple style ===== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--avocado-200);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--avocado-300);
+}
+
+/* ===== BUTTON RESET ===== */
 button {
   cursor: pointer;
   font-family: inherit;
+  border: none;
+  background: none;
 }
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
 }
 
-/* Input base styles */
-input, textarea, select {
+/* ===== INPUT RESET ===== */
+input,
+textarea,
+select {
   font-family: inherit;
   font-size: inherit;
+  border: none;
+  background: none;
 }
 
-/* Smooth transitions for interactive elements */
-a, button, input, textarea, select {
-  transition: all 0.2s ease;
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
 }
 
-/* Loading animation */
+/* Remove autofill background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px white inset;
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @keyframes pulse {
   0%, 100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.5;
+    opacity: 0.6;
   }
 }
 
-.animate-pulse {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-/* Spinner animation */
 @keyframes spin {
   from {
     transform: rotate(0deg);
@@ -177,53 +417,139 @@ a, button, input, textarea, select {
   }
 }
 
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes progressPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(42, 90, 42, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(42, 90, 42, 0);
+  }
+}
+
+/* Animation utility classes */
+.animate-fade-in {
+  animation: fadeIn var(--transition-base) ease-out;
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp var(--transition-slow) ease-out;
+}
+
+.animate-fade-in-down {
+  animation: fadeInDown var(--transition-slow) ease-out;
+}
+
+.animate-scale-in {
+  animation: scaleIn var(--transition-base) ease-out;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight var(--transition-slow) ease-out;
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
 .animate-spin {
   animation: spin 1s linear infinite;
 }
 
-/* Fade in animation */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--avocado-100) 0%,
+    var(--avocado-50) 50%,
+    var(--avocado-100) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
 }
 
-.animate-fade-in {
-  animation: fadeIn 0.3s ease-out;
-}
+/* Staggered animation delays */
+.animate-delay-1 { animation-delay: 50ms; }
+.animate-delay-2 { animation-delay: 100ms; }
+.animate-delay-3 { animation-delay: 150ms; }
+.animate-delay-4 { animation-delay: 200ms; }
+.animate-delay-5 { animation-delay: 250ms; }
 
-/* Scale in animation */
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-scale-in {
-  animation: scaleIn 0.2s ease-out;
-}
-
-/* Mobile-first touch targets */
+/* ===== MOBILE-FIRST TOUCH TARGETS ===== */
 @media (max-width: 768px) {
-  button, a, input, select, textarea {
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"] {
     min-height: 44px; /* Apple's minimum touch target */
   }
 }
 
-/* Safe area insets for notched devices */
+/* ===== SAFE AREA INSETS (notched devices) ===== */
 @supports (padding: max(0px)) {
-  body {
+  .safe-area-inset {
     padding-left: max(16px, env(safe-area-inset-left));
     padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ===== GLASS MORPHISM UTILITY ===== */
+.glass {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.glass-subtle {
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ===== DIVIDER UTILITY ===== */
+.divider {
+  height: 1px;
+  background: var(--border);
+  width: 100%;
+}
+
+.divider-subtle {
+  height: 1px;
+  background: var(--border-subtle);
+  width: 100%;
+}
+
+/* ===== LOADING SKELETON ===== */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--avocado-50) 25%,
+    var(--avocado-100) 50%,
+    var(--avocado-50) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+/* ===== REDUCED MOTION ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -44,6 +44,7 @@ export async function loadModels(): Promise<boolean> {
 export async function detectFaces(
   imageElement: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement
 ): Promise<DetectionResult[]> {
+  void imageElement;
   // In production, use face-api.js:
   // const detections = await faceapi
   //   .detectAllFaces(imageElement, new faceapi.TinyFaceDetectorOptions())

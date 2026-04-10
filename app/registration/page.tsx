@@ -11,7 +11,7 @@ const STEP_ROUTES: Record<number, string> = {
   3: '/registration/step-3-academic-verification',
   4: '/registration/step-4-id-photo',
   5: '/registration/step-5-liveness',
-  6: '/registration/complete',
+  6: '/registration/final-confirmation',
 };
 
 export default function RegistrationIndexPage() {

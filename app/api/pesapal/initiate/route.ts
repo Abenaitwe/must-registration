@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { submitOrder, PAYMENT_CONFIG } from '@/lib/pesapal';
+import { getNotificationId, submitOrder, PAYMENT_CONFIG } from '@/lib/pesapal';
 import { v4 as uuidv4 } from 'uuid';
+import type { PaymentType } from '@/types/database';
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,11 +19,29 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { studentId, paymentType, amount, surcharge } = body;
+    const { studentId, paymentType, amount, surcharge, paymentMethod } = body;
 
     if (!studentId || !paymentType || !amount) {
       return NextResponse.json(
         { error: 'Missing required fields' },
+        { status: 400 }
+      );
+    }
+
+    if (
+      paymentType !== 'functional_fees' &&
+      paymentType !== 'guild_fees'
+    ) {
+      return NextResponse.json({ error: 'Invalid payment type' }, { status: 400 });
+    }
+
+    if (
+      paymentMethod &&
+      paymentMethod !== 'mtn' &&
+      paymentMethod !== 'airtel'
+    ) {
+      return NextResponse.json(
+        { error: 'Invalid payment method' },
         { status: 400 }
       );
     }
@@ -44,28 +63,38 @@ export async function POST(request: NextRequest) {
     // Check for existing pending/processing payment
     const { data: existingPayment } = await supabase
       .from('payments')
-      .select('*')
+      .select('id, pesapal_order_id, status, metadata')
       .eq('student_id', studentId)
       .eq('payment_type', paymentType)
       .in('status', ['pending', 'processing'])
-      .single();
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     if (existingPayment) {
-      const existingRecord = existingPayment as { id: string; pesapal_order_id: string; status: string };
+      const existingRecord = existingPayment as {
+        id: string;
+        pesapal_order_id: string;
+        status: string;
+        metadata?: { redirect_url?: string };
+      };
       if (existingRecord.pesapal_order_id) {
         // Return existing payment redirect URL
         return NextResponse.json({
           message: 'Payment already initiated',
           paymentId: existingRecord.id,
           status: existingRecord.status,
+          redirectUrl: existingRecord.metadata?.redirect_url || null,
         });
       }
     }
 
     const orderId = uuidv4();
     const totalAmount = amount + (surcharge || 0);
-    const config = PAYMENT_CONFIG[paymentType as keyof typeof PAYMENT_CONFIG];
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const typedPaymentType = paymentType as PaymentType;
+    const config = PAYMENT_CONFIG[typedPaymentType];
+    const appUrl = new URL(request.url).origin;
+    const notificationId = await getNotificationId(appUrl);
 
     // Create payment record
     const { data: payment, error: paymentError } = await adminClient
@@ -79,6 +108,12 @@ export async function POST(request: NextRequest) {
         total_amount: totalAmount,
         currency: 'UGX',
         status: 'pending',
+        metadata: {
+          purpose: config.purpose,
+          beneficiary: config.beneficiary,
+          destination_account: config.destinationAccountLabel,
+          selected_method: paymentMethod || null,
+        },
       } as never)
       .select()
       .single();
@@ -112,7 +147,7 @@ export async function POST(request: NextRequest) {
         amount: totalAmount,
         description: config.description,
         callback_url: `${appUrl}/api/pesapal/callback`,
-        notification_id: process.env.PESAPAL_IPN_ID || '',
+        notification_id: notificationId,
         billing_address: {
           email_address: studentRecord.email,
           phone_number: studentRecord.phone || undefined,
@@ -127,6 +162,14 @@ export async function POST(request: NextRequest) {
         .from('payments')
         .update({
           pesapal_tracking_id: pesapalResponse.order_tracking_id,
+          status: 'processing',
+          metadata: {
+            purpose: config.purpose,
+            beneficiary: config.beneficiary,
+            destination_account: config.destinationAccountLabel,
+            selected_method: paymentMethod || null,
+            redirect_url: pesapalResponse.redirect_url,
+          },
         } as never)
         .eq('id', paymentRecord.id);
 
@@ -142,7 +185,19 @@ export async function POST(request: NextRequest) {
       // Mark payment as failed
       await adminClient
         .from('payments')
-        .update({ status: 'failed' } as never)
+        .update({
+          status: 'failed',
+          metadata: {
+            purpose: config.purpose,
+            beneficiary: config.beneficiary,
+            destination_account: config.destinationAccountLabel,
+            selected_method: paymentMethod || null,
+            error:
+              pesapalError instanceof Error
+                ? pesapalError.message
+                : 'Payment gateway error',
+          },
+        } as never)
         .eq('id', paymentRecord.id);
 
       await adminClient

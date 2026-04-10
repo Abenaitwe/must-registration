@@ -5,20 +5,75 @@ import type {
   PesapalTransactionStatus,
 } from '@/types/database';
 
-const PESAPAL_BASE_URL = process.env.PESAPAL_SANDBOX === 'true'
-  ? 'https://cybqa.pesapal.com/pesapalv3'
-  : 'https://pay.pesapal.com/v3';
+export { PAYMENT_CONFIG, calculatePaymentAmount } from '@/lib/payments/config';
+
+const PESAPAL_BASE_URLS = {
+  sandbox: 'https://cybqa.pesapal.com/pesapalv3',
+  production: 'https://pay.pesapal.com/v3',
+} as const;
+
+type PesapalEnvironment = keyof typeof PESAPAL_BASE_URLS;
+type PesapalAuthContext = {
+  token: string;
+  baseUrl: string;
+};
 
 // Token cache to avoid unnecessary auth calls
-let tokenCache: { token: string; expiresAt: Date } | null = null;
+const tokenCache = new Map<string, { token: string; expiresAt: Date }>();
+const ipnCache = new Map<string, string>();
 
-export async function getAuthToken(): Promise<string> {
-  // Return cached token if still valid (with 5 min buffer)
-  if (tokenCache && new Date(tokenCache.expiresAt) > new Date(Date.now() + 5 * 60 * 1000)) {
-    return tokenCache.token;
+function getConfiguredEnvironment(): PesapalEnvironment {
+  const explicitEnv = process.env.PESAPAL_ENV?.toLowerCase();
+
+  if (explicitEnv === 'sandbox' || explicitEnv === 'test') {
+    return 'sandbox';
   }
 
-  const response = await fetch(`${PESAPAL_BASE_URL}/api/Auth/RequestToken`, {
+  if (explicitEnv === 'production' || explicitEnv === 'live') {
+    return 'production';
+  }
+
+  return process.env.PESAPAL_SANDBOX === 'true' ? 'sandbox' : 'production';
+}
+
+function getCandidateBaseUrls() {
+  const configuredEnvironment = getConfiguredEnvironment();
+  const preferredBaseUrl = PESAPAL_BASE_URLS[configuredEnvironment];
+  const fallbackBaseUrl =
+    configuredEnvironment === 'sandbox'
+      ? PESAPAL_BASE_URLS.production
+      : PESAPAL_BASE_URLS.sandbox;
+
+  return [preferredBaseUrl, fallbackBaseUrl];
+}
+
+async function parsePesapalResponse<T>(response: Response): Promise<T> {
+  const rawBody = await response.text();
+
+  if (!rawBody) {
+    throw new Error('Empty response from Pesapal');
+  }
+
+  try {
+    return JSON.parse(rawBody) as T;
+  } catch {
+    throw new Error(
+      `Unexpected response from Pesapal (${response.status} ${response.statusText})`
+    );
+  }
+}
+
+async function requestAuthToken(baseUrl: string): Promise<PesapalAuthContext> {
+  const cachedToken = tokenCache.get(baseUrl);
+
+  if (
+    cachedToken &&
+    new Date(cachedToken.expiresAt) > new Date(Date.now() + 5 * 60 * 1000)
+  ) {
+    return { token: cachedToken.token, baseUrl };
+  }
+
+  const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
     method: 'POST',
     headers: {
       'Accept': 'application/json',
@@ -30,32 +85,66 @@ export async function getAuthToken(): Promise<string> {
     }),
   });
 
-  const data: PesapalAuthResponse = await response.json();
+  const data = await parsePesapalResponse<PesapalAuthResponse>(response);
 
   if (data.error || data.status !== '200') {
-    throw new Error(data.message || 'Failed to authenticate with Pesapal');
+    const errorCode = data.error?.code;
+    const errorMessage = data.error?.message || data.message;
+    const detail = [errorCode, errorMessage].filter(Boolean).join(': ');
+
+    throw new Error(
+      detail
+        ? `Failed to authenticate with Pesapal (${detail})`
+        : 'Failed to authenticate with Pesapal'
+    );
   }
 
-  tokenCache = {
+  tokenCache.set(baseUrl, {
     token: data.token,
     expiresAt: new Date(data.expiryDate),
-  };
+  });
 
-  return data.token;
+  return { token: data.token, baseUrl };
+}
+
+export async function getAuthToken(): Promise<PesapalAuthContext> {
+  const baseUrls = getCandidateBaseUrls();
+  let firstError: Error | null = null;
+
+  for (const [index, baseUrl] of baseUrls.entries()) {
+    try {
+      const authContext = await requestAuthToken(baseUrl);
+
+      if (index > 0) {
+        console.warn(
+          `Pesapal authentication succeeded after falling back to ${baseUrl}. Check PESAPAL_ENV/PESAPAL_SANDBOX configuration.`
+        );
+      }
+
+      return authContext;
+    } catch (error) {
+      if (!firstError && error instanceof Error) {
+        firstError = error;
+      }
+    }
+  }
+
+  throw firstError || new Error('Failed to authenticate with Pesapal');
 }
 
 export async function registerIPN(
   url: string,
-  ipnNotificationType: 'GET' | 'POST' = 'POST'
+  ipnNotificationType: 'GET' | 'POST' = 'POST',
+  authContext?: PesapalAuthContext
 ): Promise<string> {
-  const token = await getAuthToken();
+  const auth = authContext || (await getAuthToken());
 
-  const response = await fetch(`${PESAPAL_BASE_URL}/api/URLSetup/RegisterIPN`, {
+  const response = await fetch(`${auth.baseUrl}/api/URLSetup/RegisterIPN`, {
     method: 'POST',
     headers: {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
+      'Authorization': `Bearer ${auth.token}`,
     },
     body: JSON.stringify({
       url,
@@ -63,7 +152,12 @@ export async function registerIPN(
     }),
   });
 
-  const data = await response.json();
+  const data = await parsePesapalResponse<{
+    ipn_id: string;
+    error?: { message?: string };
+    status?: string;
+    message?: string;
+  }>(response);
 
   if (data.error || data.status !== '200') {
     throw new Error(data.message || 'Failed to register IPN URL');
@@ -72,20 +166,45 @@ export async function registerIPN(
   return data.ipn_id;
 }
 
-export async function submitOrder(order: PesapalOrderRequest): Promise<PesapalOrderResponse> {
-  const token = await getAuthToken();
+export async function getNotificationId(appUrl: string): Promise<string> {
+  const configuredNotificationId = process.env.PESAPAL_IPN_ID?.trim();
 
-  const response = await fetch(`${PESAPAL_BASE_URL}/api/Transactions/SubmitOrderRequest`, {
+  if (configuredNotificationId) {
+    return configuredNotificationId;
+  }
+
+  const authContext = await getAuthToken();
+  const cacheKey = `${authContext.baseUrl}:${appUrl}`;
+  const cachedNotificationId = ipnCache.get(cacheKey);
+
+  if (cachedNotificationId) {
+    return cachedNotificationId;
+  }
+
+  const notificationId = await registerIPN(
+    `${appUrl}/api/pesapal/ipn`,
+    'POST',
+    authContext
+  );
+
+  ipnCache.set(cacheKey, notificationId);
+  return notificationId;
+}
+
+export async function submitOrder(order: PesapalOrderRequest): Promise<PesapalOrderResponse> {
+  const auth = await getAuthToken();
+
+  const response = await fetch(`${auth.baseUrl}/api/Transactions/SubmitOrderRequest`, {
     method: 'POST',
     headers: {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
+      'Authorization': `Bearer ${auth.token}`,
     },
     body: JSON.stringify(order),
   });
 
-  const data: PesapalOrderResponse = await response.json();
+  const data = await parsePesapalResponse<PesapalOrderResponse>(response);
 
   if (data.error || data.status !== '200') {
     throw new Error(data.error?.message || 'Failed to submit order');
@@ -95,52 +214,25 @@ export async function submitOrder(order: PesapalOrderRequest): Promise<PesapalOr
 }
 
 export async function getTransactionStatus(orderTrackingId: string): Promise<PesapalTransactionStatus> {
-  const token = await getAuthToken();
+  const auth = await getAuthToken();
 
   const response = await fetch(
-    `${PESAPAL_BASE_URL}/api/Transactions/GetTransactionStatus?orderTrackingId=${orderTrackingId}`,
+    `${auth.baseUrl}/api/Transactions/GetTransactionStatus?orderTrackingId=${orderTrackingId}`,
     {
       method: 'GET',
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${auth.token}`,
       },
     }
   );
 
-  const data: PesapalTransactionStatus = await response.json();
+  const data = await parsePesapalResponse<PesapalTransactionStatus>(response);
 
   if (data.error) {
     throw new Error(data.error.message || 'Failed to get transaction status');
   }
 
   return data;
-}
-
-// Payment configuration
-export const PAYMENT_CONFIG = {
-  functional_fees: {
-    name: 'Functional Fees',
-    baseAmount: 150000, // UGX
-    surchargePercent: 2.5, // Configurable service charge
-    description: 'MUST Functional Fees Payment',
-  },
-  guild_fees: {
-    name: 'Guild Fees',
-    baseAmount: 30000, // UGX
-    surchargePercent: 2.5,
-    description: 'MUST Guild Fees Payment (HFB)',
-  },
-};
-
-export function calculatePaymentAmount(paymentType: 'functional_fees' | 'guild_fees') {
-  const config = PAYMENT_CONFIG[paymentType];
-  const surcharge = Math.round(config.baseAmount * (config.surchargePercent / 100));
-  return {
-    baseAmount: config.baseAmount,
-    surcharge,
-    totalAmount: config.baseAmount + surcharge,
-    currency: 'UGX',
-  };
 }

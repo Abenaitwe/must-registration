@@ -54,13 +54,19 @@ export function RegistrationProvider({ children }: { children: ReactNode }) {
       }
 
       // Fetch student record
-      let { data: studentData, error: studentError } = await supabase
+      const studentResult = await supabase
         .from('students')
         .select('*')
         .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
 
-      if (studentError && studentError.code === 'PGRST116') {
+      if (studentResult.error) {
+        throw studentResult.error;
+      }
+
+      let studentData = studentResult.data;
+
+      if (!studentData) {
         // Student doesn't exist, create one
         const { data: newStudent, error: createError } = await supabase
           .from('students')
@@ -75,21 +81,25 @@ export function RegistrationProvider({ children }: { children: ReactNode }) {
 
         if (createError) throw createError;
         studentData = newStudent;
-      } else if (studentError) {
-        throw studentError;
       }
 
       const studentRecord = studentData as unknown as Student;
       setStudent(studentRecord);
 
       // Fetch or create verification state
-      let { data: stateData, error: stateError } = await supabase
+      const stateResult = await supabase
         .from('verification_states')
         .select('*')
         .eq('student_id', studentRecord.id)
-        .single();
+        .maybeSingle();
 
-      if (stateError && stateError.code === 'PGRST116') {
+      if (stateResult.error) {
+        throw stateResult.error;
+      }
+
+      let stateData = stateResult.data;
+
+      if (!stateData) {
         // Create verification state
         const { data: newState, error: createStateError } = await supabase
           .from('verification_states')
@@ -102,8 +112,6 @@ export function RegistrationProvider({ children }: { children: ReactNode }) {
 
         if (createStateError) throw createStateError;
         stateData = newState;
-      } else if (stateError) {
-        throw stateError;
       }
 
       setVerificationState(stateData as unknown as VerificationState);
@@ -157,11 +165,6 @@ export function RegistrationProvider({ children }: { children: ReactNode }) {
       // If completing a step, advance to next
       if (status === 'completed' && step === verificationState.current_step) {
         updateData.current_step = Math.min(step + 1, 6);
-
-        // If completing step 5, mark as fully completed
-        if (step === 5) {
-          updateData.completed_at = new Date().toISOString();
-        }
       }
 
       const { error } = await supabase

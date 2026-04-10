@@ -53,6 +53,13 @@ export async function GET(request: NextRequest) {
         status = 'processing';
     }
 
+    const paymentRecord = payment as {
+      id: string;
+      payment_type: string;
+      student_id: string;
+      metadata?: Record<string, unknown>;
+    };
+
     // Update payment record
     await adminClient
       .from('payments')
@@ -62,14 +69,14 @@ export async function GET(request: NextRequest) {
         payment_reference: transactionStatus.confirmation_code,
         callback_received_at: new Date().toISOString(),
         metadata: {
+          ...(paymentRecord.metadata || {}),
           pesapal_status: transactionStatus.payment_status_description,
           payment_account: transactionStatus.payment_account,
         },
       } as never)
-      .eq('id', (payment as { id: string }).id);
+      .eq('id', paymentRecord.id);
 
     // Update verification state
-    const paymentRecord = payment as { id: string; payment_type: string; student_id: string };
     const stepField =
       paymentRecord.payment_type === 'functional_fees'
         ? 'step_1_functional_fees'

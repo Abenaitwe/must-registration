@@ -36,7 +36,7 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   // Public routes that don't require authentication
-  const publicRoutes = ['/', '/login', '/register', '/api/pesapal/ipn'];
+  const publicRoutes = ['/', '/login', '/register', '/manifest.json', '/api/pesapal/ipn'];
   const isPublicRoute = publicRoutes.some(
     (route) => pathname === route || pathname.startsWith('/api/pesapal/ipn')
   );

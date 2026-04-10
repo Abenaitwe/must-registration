@@ -34,7 +34,11 @@ export default function CompletePage() {
   // Redirect if not completed
   useEffect(() => {
     if (!isLoading && !verificationState?.completed_at) {
-      router.replace('/registration');
+      if (verificationState?.current_step === 6) {
+        router.replace('/registration/final-confirmation');
+      } else {
+        router.replace('/registration');
+      }
     }
   }, [isLoading, verificationState, router]);
 
@@ -79,7 +83,7 @@ export default function CompletePage() {
         .select('storage_path')
         .eq('student_id', student.id)
         .eq('image_type', 'id_photo')
-        .single();
+        .maybeSingle();
 
       if (imageData) {
         const image = imageData as { storage_path: string };
@@ -124,7 +128,7 @@ export default function CompletePage() {
         text: `I've completed my student registration at MUST! Token: ${student.registration_token}`,
         url: window.location.href,
       });
-    } catch (err) {
+    } catch {
       // Share API not available or user cancelled
       console.log('Share cancelled or not available');
     }
@@ -148,6 +152,7 @@ export default function CompletePage() {
       currentStep={6}
       verificationState={verificationState ?? undefined}
       studentName={student?.full_name}
+      showProgress={false}
     >
       <div className="space-y-6 pb-8">
         {/* Success Header */}

@@ -4,13 +4,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Webcam from 'react-webcam';
 import { useRegistration } from '@/lib/registration-context';
-import { RegistrationLayout } from '@/components/registration/registration-layout';
+import { RegistrationLayout, StepPageHeader } from '@/components/registration/registration-layout';
 import { Button } from '@/components/ui/button';
 import {
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
 } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
@@ -23,6 +20,7 @@ import {
   User,
   Sun,
   Square,
+  ArrowRight,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { Image } from '@/types/database';
@@ -74,7 +72,7 @@ export default function IDPhotoPage() {
         .eq('image_type', 'id_photo')
         .order('created_at', { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (data) {
         setExistingPhoto(data);
@@ -105,15 +103,14 @@ export default function IDPhotoPage() {
     setIsAnalyzing(true);
 
     // Simulate face detection analysis (in production, use face-api.js)
-    // For demo, we'll do basic validation
     try {
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
       // Simulate analysis results (in production, use actual face detection)
       const analysisResult = {
-        hasFace: true, // Would use face-api.js detection
-        isCentered: true, // Would check face position
-        hasGoodLighting: true, // Would analyze image brightness
+        hasFace: true,
+        isCentered: true,
+        hasGoodLighting: true,
       };
 
       setPhotoQuality(analysisResult);
@@ -136,7 +133,6 @@ export default function IDPhotoPage() {
       }
     } catch (err) {
       console.error('Analysis error:', err);
-      // Continue anyway for demo
       setPhotoQuality({
         hasFace: true,
         isCentered: true,
@@ -233,15 +229,14 @@ export default function IDPhotoPage() {
       {isUploading && <LoadingOverlay message="Saving your photo..." />}
 
       <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-semibold text-[var(--foreground)]">
-            ID Photo Capture
-          </h2>
-          <p className="text-[var(--muted)] mt-1">
-            Take a passport-style photo for your student ID card.
-          </p>
-        </div>
+        {/* Page Header */}
+        <StepPageHeader
+          title="ID Photo Capture"
+          description="Take a passport-style photo for your student ID card."
+          icon={<Camera className="w-7 h-7" />}
+        />
 
+        {/* Error Alert */}
         {error && (
           <Alert variant="error" onDismiss={() => setError(null)}>
             {error}
@@ -249,44 +244,52 @@ export default function IDPhotoPage() {
         )}
 
         {/* Photo Guidelines */}
-        <Card variant="bordered" className="bg-[var(--avocado-50)]">
-          <CardContent className="py-4">
-            <p className="font-medium text-[var(--foreground)] mb-3">
-              Photo Requirements:
+        <Card className="bg-gradient-to-br from-[var(--avocado-50)] to-white border-[var(--avocado-100)]">
+          <CardContent>
+            <p className="font-semibold text-[var(--foreground)] mb-4">
+              Photo Requirements
             </p>
-            <div className="grid grid-cols-3 gap-4 text-center text-sm">
-              <div className="flex flex-col items-center gap-2">
-                <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center">
-                  <User className="w-5 h-5 text-[var(--avocado-600)]" />
+            <div className="grid grid-cols-3 gap-4">
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-[var(--shadow-sm)]">
+                  <User className="w-6 h-6 text-[var(--avocado-600)]" />
                 </div>
-                <span>Single face</span>
+                <span className="text-sm text-[var(--muted)]">Single face</span>
               </div>
-              <div className="flex flex-col items-center gap-2">
-                <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center">
-                  <Sun className="w-5 h-5 text-[var(--avocado-600)]" />
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-[var(--shadow-sm)]">
+                  <Sun className="w-6 h-6 text-[var(--avocado-600)]" />
                 </div>
-                <span>Good lighting</span>
+                <span className="text-sm text-[var(--muted)]">Good lighting</span>
               </div>
-              <div className="flex flex-col items-center gap-2">
-                <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center">
-                  <Square className="w-5 h-5 text-[var(--avocado-600)]" />
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-[var(--shadow-sm)]">
+                  <Square className="w-6 h-6 text-[var(--avocado-600)]" />
                 </div>
-                <span>Face centered</span>
+                <span className="text-sm text-[var(--muted)]">Face centered</span>
               </div>
             </div>
           </CardContent>
         </Card>
+
+        {existingPhoto && !capturedImage && (
+          <Alert variant="info">
+            A previous ID photo is already on file. Capturing a new one will replace the
+            latest photo used for verification.
+          </Alert>
+        )}
 
         {/* Camera / Photo Display */}
         <Card variant="elevated" padding="none" className="overflow-hidden">
           <div className="aspect-[3/4] bg-gray-900 relative">
             {permissionDenied ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
-                <AlertCircle className="w-12 h-12 mb-4 text-red-400" />
-                <p className="font-medium mb-2">Camera Access Denied</p>
-                <p className="text-sm text-gray-300">
-                  Please enable camera access in your browser settings and reload
-                  the page.
+                <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mb-4">
+                  <AlertCircle className="w-8 h-8 text-red-400" />
+                </div>
+                <p className="font-semibold text-lg mb-2">Camera Access Denied</p>
+                <p className="text-sm text-gray-300 max-w-xs">
+                  Please enable camera access in your browser settings and reload the page.
                 </p>
               </div>
             ) : capturedImage ? (
@@ -313,11 +316,13 @@ export default function IDPhotoPage() {
                 />
                 {/* Face guide overlay */}
                 <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute inset-[15%] border-2 border-white/30 rounded-[40%] flex items-center justify-center">
+                  <div className="absolute inset-[12%] border-2 border-white/40 rounded-[40%] flex items-center justify-center">
                     {!cameraReady && (
-                      <div className="text-white/70 text-center">
-                        <Camera className="w-8 h-8 mx-auto mb-2" />
-                        <p className="text-sm">Initializing camera...</p>
+                      <div className="text-white/80 text-center">
+                        <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-3">
+                          <Camera className="w-6 h-6" />
+                        </div>
+                        <p className="text-sm font-medium">Initializing camera...</p>
                       </div>
                     )}
                   </div>
@@ -327,10 +332,11 @@ export default function IDPhotoPage() {
 
             {/* Analyzing overlay */}
             {isAnalyzing && (
-              <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+              <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center">
                 <div className="text-white text-center">
-                  <div className="w-8 h-8 border-3 border-white border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                  <p>Analyzing photo...</p>
+                  <div className="w-12 h-12 border-3 border-white border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                  <p className="font-medium">Analyzing photo...</p>
+                  <p className="text-sm text-white/60 mt-1">Checking quality</p>
                 </div>
               </div>
             )}
@@ -340,23 +346,27 @@ export default function IDPhotoPage() {
         {/* Photo Quality Check */}
         {photoQuality && (
           <Card variant={photoIsValid ? 'success' : 'warning'}>
-            <CardContent className="py-4">
-              <div className="flex items-center gap-4">
-                {photoIsValid ? (
-                  <CheckCircle2 className="w-8 h-8 text-green-500" />
-                ) : (
-                  <AlertCircle className="w-8 h-8 text-amber-500" />
-                )}
+            <CardContent>
+              <div className="flex items-center gap-4 mb-4">
+                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${photoIsValid ? 'bg-green-100' : 'bg-amber-100'}`}>
+                  {photoIsValid ? (
+                    <CheckCircle2 className="w-6 h-6 text-green-600" />
+                  ) : (
+                    <AlertCircle className="w-6 h-6 text-amber-600" />
+                  )}
+                </div>
                 <div>
-                  <p className="font-medium">
-                    {photoIsValid ? 'Photo looks good!' : 'Photo needs adjustment'}
+                  <p className={`font-semibold ${photoIsValid ? 'text-green-800' : 'text-amber-800'}`}>
+                    {photoIsValid ? 'Photo looks great!' : 'Photo needs adjustment'}
                   </p>
                   {photoQuality.message && (
-                    <p className="text-sm mt-1">{photoQuality.message}</p>
+                    <p className={`text-sm mt-0.5 ${photoIsValid ? 'text-green-700' : 'text-amber-700'}`}>
+                      {photoQuality.message}
+                    </p>
                   )}
                 </div>
               </div>
-              <div className="flex gap-2 mt-4">
+              <div className="flex gap-2 flex-wrap">
                 <QualityIndicator
                   label="Face detected"
                   passed={photoQuality.hasFace}
@@ -375,7 +385,7 @@ export default function IDPhotoPage() {
         )}
 
         {/* Action Buttons */}
-        <div className="flex gap-4">
+        <div className="flex gap-3">
           {capturedImage ? (
             <>
               <Button
@@ -383,6 +393,7 @@ export default function IDPhotoPage() {
                 onClick={retake}
                 leftIcon={<RotateCcw className="w-4 h-4" />}
                 className="flex-1"
+                size="lg"
               >
                 Retake
               </Button>
@@ -391,17 +402,19 @@ export default function IDPhotoPage() {
                 isLoading={isUploading}
                 disabled={!photoIsValid}
                 className="flex-1"
+                size="lg"
+                rightIcon={photoIsValid ? <ArrowRight className="w-5 h-5" /> : undefined}
               >
                 {photoIsValid ? 'Use This Photo' : 'Photo Not Valid'}
               </Button>
             </>
           ) : (
             <Button
-              size="lg"
+              size="xl"
+              fullWidth
               onClick={capture}
               disabled={!cameraReady || permissionDenied}
               leftIcon={<Camera className="w-5 h-5" />}
-              className="w-full"
             >
               Take Photo
             </Button>
@@ -416,14 +429,17 @@ function QualityIndicator({ label, passed }: { label: string; passed: boolean })
   return (
     <div
       className={`
-        flex items-center gap-1 px-2 py-1 rounded-full text-xs
-        ${passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}
+        inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium
+        ${passed 
+          ? 'bg-green-100 text-green-700' 
+          : 'bg-red-100 text-red-700'
+        }
       `}
     >
       {passed ? (
-        <CheckCircle2 className="w-3 h-3" />
+        <CheckCircle2 className="w-3.5 h-3.5" />
       ) : (
-        <AlertCircle className="w-3 h-3" />
+        <AlertCircle className="w-3.5 h-3.5" />
       )}
       {label}
     </div>

@@ -72,7 +72,12 @@ export async function POST(request: NextRequest) {
         status = 'processing';
     }
 
-    const paymentRecord = payment as { id: string; payment_type: string; student_id: string };
+    const paymentRecord = payment as {
+      id: string;
+      payment_type: string;
+      student_id: string;
+      metadata?: Record<string, unknown>;
+    };
 
     // Update payment record
     await adminClient
@@ -83,6 +88,7 @@ export async function POST(request: NextRequest) {
         payment_reference: transactionStatus.confirmation_code,
         ipn_received_at: new Date().toISOString(),
         metadata: {
+          ...(paymentRecord.metadata || {}),
           pesapal_status: transactionStatus.payment_status_description,
           payment_account: transactionStatus.payment_account,
           ipn_notification_type: OrderNotificationType,
