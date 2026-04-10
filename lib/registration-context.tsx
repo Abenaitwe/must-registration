@@ -18,6 +18,7 @@ interface RegistrationContextValue {
   isLoading: boolean;
   error: string | null;
   currentStep: number;
+  hasLinkedAdmission: boolean;
   canAccessStep: (step: number) => boolean;
   refreshState: () => Promise<void>;
   updateStepStatus: (
@@ -75,6 +76,11 @@ export function RegistrationProvider({ children }: { children: ReactNode }) {
             full_name: user.user_metadata?.full_name || 'Student',
             email: user.email!,
             phone: user.user_metadata?.phone || null,
+            application_number: null,
+            admission_number: null,
+            program_name: null,
+            faculty: null,
+            intake_year: null,
           } as never)
           .select()
           .single();
@@ -180,6 +186,9 @@ export function RegistrationProvider({ children }: { children: ReactNode }) {
   );
 
   const currentStep = verificationState?.current_step || 1;
+  const hasLinkedAdmission = Boolean(
+    student?.application_number && student?.admission_number
+  );
 
   return (
     <RegistrationContext.Provider
@@ -189,6 +198,7 @@ export function RegistrationProvider({ children }: { children: ReactNode }) {
         isLoading,
         error,
         currentStep,
+        hasLinkedAdmission,
         canAccessStep,
         refreshState: fetchRegistrationState,
         updateStepStatus,

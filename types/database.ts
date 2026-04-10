@@ -13,11 +13,30 @@ export interface Student {
   full_name: string;
   email: string;
   phone: string | null;
+  application_number: string | null;
+  admission_number: string | null;
+  program_name: string | null;
+  faculty: string | null;
+  intake_year: number | null;
   date_of_birth: string | null;
   national_id: string | null;
   registration_token: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface AdmissionRecord {
+  id: string;
+  application_number: string;
+  admission_number: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  program_name: string;
+  faculty: string;
+  intake_year: number;
+  admission_status: string;
+  created_at: string;
 }
 
 export interface VerificationState {
@@ -201,6 +220,11 @@ export interface Database {
         Row: Student;
         Insert: Omit<Student, 'id' | 'created_at' | 'updated_at'>;
         Update: Partial<Omit<Student, 'id' | 'created_at'>>;
+      };
+      admission_records: {
+        Row: AdmissionRecord;
+        Insert: Omit<AdmissionRecord, 'id' | 'created_at'>;
+        Update: Partial<Omit<AdmissionRecord, 'id' | 'created_at'>>;
       };
       verification_states: {
         Row: VerificationState;

@@ -14,11 +14,34 @@ CREATE TABLE students (
   full_name TEXT NOT NULL,
   email TEXT NOT NULL,
   phone TEXT,
+  application_number TEXT UNIQUE,
+  admission_number TEXT UNIQUE,
+  program_name TEXT,
+  faculty TEXT,
+  intake_year INTEGER,
   date_of_birth DATE,
   national_id TEXT,
   registration_token TEXT UNIQUE,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================
+-- ADMISSION RECORDS TABLE
+-- Provisional admission records students can link with
+-- ============================================
+CREATE TABLE admission_records (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  application_number TEXT UNIQUE NOT NULL,
+  admission_number TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL,
+  email TEXT,
+  phone TEXT,
+  program_name TEXT NOT NULL,
+  faculty TEXT NOT NULL,
+  intake_year INTEGER NOT NULL,
+  admission_status TEXT DEFAULT 'provisional' CHECK (admission_status IN ('provisional', 'confirmed', 'revoked')),
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- ============================================
@@ -140,6 +163,10 @@ CREATE TABLE liveness_verifications (
 -- ============================================
 CREATE INDEX idx_students_user_id ON students(user_id);
 CREATE INDEX idx_students_registration_token ON students(registration_token);
+CREATE INDEX idx_students_application_number ON students(application_number);
+CREATE INDEX idx_students_admission_number ON students(admission_number);
+CREATE INDEX idx_admission_records_application_number ON admission_records(application_number);
+CREATE INDEX idx_admission_records_admission_number ON admission_records(admission_number);
 CREATE INDEX idx_verification_states_student_id ON verification_states(student_id);
 CREATE INDEX idx_payments_student_id ON payments(student_id);
 CREATE INDEX idx_payments_pesapal_order_id ON payments(pesapal_order_id);
@@ -151,6 +178,7 @@ CREATE INDEX idx_images_student_id ON images(student_id);
 -- ROW LEVEL SECURITY POLICIES
 -- ============================================
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admission_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE verification_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE student_academic_verifications ENABLE ROW LEVEL SECURITY;
@@ -166,6 +194,10 @@ CREATE POLICY "Users can insert own student record" ON students
 
 CREATE POLICY "Users can update own student record" ON students
   FOR UPDATE USING (auth.uid() = user_id);
+
+-- Admission records - readable to authenticated users for lookup/linking
+CREATE POLICY "Authenticated users can view admission records" ON admission_records
+  FOR SELECT TO authenticated USING (true);
 
 -- Verification states policies
 CREATE POLICY "Users can view own verification state" ON verification_states
@@ -307,6 +339,26 @@ UPDATE academic_records SET points =
     ELSE points
   END
 WHERE exam_level = 'S6';
+
+-- ============================================
+-- SAMPLE ADMISSION DATA
+-- ============================================
+INSERT INTO admission_records (
+  application_number,
+  admission_number,
+  full_name,
+  email,
+  phone,
+  program_name,
+  faculty,
+  intake_year,
+  admission_status
+) VALUES
+('APP2026-0001', 'ADM2026-0001', 'John Mukasa', 'john.mukasa@example.com', '+256700000001', 'Bachelor of Information Technology', 'Faculty of Computing and Informatics', 2026, 'provisional'),
+('APP2026-0002', 'ADM2026-0002', 'Sarah Namukasa', 'sarah.namukasa@example.com', '+256700000002', 'Bachelor of Medicine and Bachelor of Surgery', 'Faculty of Medicine', 2026, 'provisional'),
+('APP2026-0003', 'ADM2026-0003', 'Peter Ochieng', 'peter.ochieng@example.com', '+256700000003', 'Bachelor of Science with Education', 'Faculty of Science', 2026, 'provisional'),
+('APP2026-0004', 'ADM2026-0004', 'Grace Atuhaire', 'grace.atuhaire@example.com', '+256700000004', 'Bachelor of Nursing Science', 'Faculty of Medicine', 2026, 'provisional'),
+('APP2026-0005', 'ADM2026-0005', 'David Tumusiime', 'david.tumusiime@example.com', '+256700000005', 'Bachelor of Computer Science', 'Faculty of Computing and Informatics', 2026, 'provisional');
 
 -- ============================================
 -- STORAGE BUCKET SETUP (Run in Supabase Dashboard > Storage)

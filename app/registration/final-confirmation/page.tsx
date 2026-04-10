@@ -338,6 +338,22 @@ export default function FinalConfirmationPage() {
               value={student?.phone || 'No phone number'}
             />
             <PaymentDetailItem
+              label="Application Number"
+              value={student?.application_number || 'Not linked'}
+            />
+            <PaymentDetailItem
+              label="Admission Number"
+              value={student?.admission_number || 'Not linked'}
+            />
+            <PaymentDetailItem
+              label="Programme"
+              value={student?.program_name || 'Not linked'}
+            />
+            <PaymentDetailItem
+              label="Faculty"
+              value={student?.faculty || 'Not linked'}
+            />
+            <PaymentDetailItem
               label="Current Step"
               value={`Step ${verificationState?.current_step || 6} of 6`}
             />

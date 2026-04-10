@@ -222,6 +222,18 @@ export default function CompletePage() {
                       <p className="text-[var(--muted)]">Academic Year</p>
                       <p className="font-medium">{new Date().getFullYear()}/{new Date().getFullYear() + 1}</p>
                     </div>
+                    <div>
+                      <p className="text-[var(--muted)]">Admission Number</p>
+                      <p className="font-medium">
+                        {student?.admission_number || 'Not linked'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[var(--muted)]">Programme</p>
+                      <p className="font-medium">
+                        {student?.program_name || 'Not linked'}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
