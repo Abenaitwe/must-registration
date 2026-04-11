@@ -1,23 +1,25 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useRegistration } from '@/lib/registration-context';
-import { RegistrationLayout, StepPageHeader } from '@/components/registration/registration-layout';
+import {
+  RegistrationLayout,
+  StepPageHeader,
+} from '@/components/registration/registration-layout';
 import {
   PaymentDetailItem,
   formatPaymentMethod,
 } from '@/components/registration/payment-support';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardSection,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardSection, CardTitle } from '@/components/ui/card';
 import { LoadingOverlay, LoadingScreen } from '@/components/ui/spinner';
 import type {
   LivenessVerification,
@@ -25,11 +27,11 @@ import type {
   StudentAcademicVerification,
 } from '@/types/database';
 import {
-  CheckCircle2,
   CreditCard,
   FileCheck2,
-  ShieldCheck,
   Send,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 
 type CompletionResponse = {
@@ -99,17 +101,9 @@ export default function FinalConfirmationPage() {
             .maybeSingle(),
         ]);
 
-        if (paymentsResult.error) {
-          throw paymentsResult.error;
-        }
-
-        if (academicResult.error) {
-          throw academicResult.error;
-        }
-
-        if (livenessResult.error) {
-          throw livenessResult.error;
-        }
+        if (paymentsResult.error) throw paymentsResult.error;
+        if (academicResult.error) throw academicResult.error;
+        if (livenessResult.error) throw livenessResult.error;
 
         setPayments((paymentsResult.data || []) as Payment[]);
         setAcademicVerification(
@@ -153,12 +147,13 @@ export default function FinalConfirmationPage() {
     [payments]
   );
 
-  const readyToSubmit =
-    !!functionalPayment &&
-    !!guildPayment &&
-    verificationState?.step_3_academic === 'completed' &&
+  const academicReady = verificationState?.step_3_academic === 'completed';
+  const identityReady =
     verificationState?.step_4_photo === 'completed' &&
     verificationState?.step_5_liveness === 'completed';
+
+  const readyToSubmit =
+    !!functionalPayment && !!guildPayment && academicReady && identityReady;
 
   async function submitRegistration() {
     setIsSubmitting(true);
@@ -205,7 +200,7 @@ export default function FinalConfirmationPage() {
       <div className="space-y-6">
         <StepPageHeader
           title="Final Confirmation"
-          description="Review everything one last time, then submit your registration to MUST."
+          description="Review every requirement one more time, then submit your completed registration to MUST."
           icon={<Send className="w-7 h-7" />}
         />
 
@@ -215,168 +210,226 @@ export default function FinalConfirmationPage() {
           </Alert>
         )}
 
-        <Card className="bg-gradient-to-br from-[var(--avocado-50)] to-white border-[var(--avocado-100)]">
-          <CardContent className="space-y-4">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-[var(--shadow-sm)]">
-                <CheckCircle2 className="w-6 h-6 text-[var(--avocado-600)]" />
+        <Card className="overflow-hidden border-[var(--avocado-100)] bg-[radial-gradient(circle_at_top_left,rgba(240,249,240,0.96),rgba(255,255,255,0.96)_54%)]">
+          <CardContent className="grid gap-6 lg:grid-cols-[1.18fr,0.82fr]">
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--avocado-200)] bg-white/85 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--avocado-700)]">
+                Final checkpoint
               </div>
               <div>
-                <p className="text-sm font-semibold text-[var(--foreground)]">
-                  Ready to submit
+                <h3 className="text-[26px] font-semibold tracking-tight text-[var(--foreground)]">
+                  You&apos;re one step away from a completed MUST registration.
+                </h3>
+                <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[var(--foreground-secondary)]">
+                  Submitting here will mark the student record as registered,
+                  generate the registration token, and optionally sync the final
+                  registration payload to the university&apos;s existing system.
                 </p>
-                <p className="mt-1 text-sm text-[var(--muted)]">
-                  Submitting now will mark you as registered and generate your MUST
-                  registration token.
-                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-3 text-sm text-[var(--foreground-secondary)]">
+                <div className="rounded-full border border-white/80 bg-white/85 px-3 py-2 shadow-[var(--shadow-xs)]">
+                  Registration token generated on submit
+                </div>
+                <div className="rounded-full border border-white/80 bg-white/85 px-3 py-2 shadow-[var(--shadow-xs)]">
+                  Payment and verification audit preserved
+                </div>
               </div>
             </div>
 
-            <Alert variant="info" size="sm">
-              If a university sync endpoint is configured, this submission will also
-              send your registration record to the existing student system.
-            </Alert>
+            <div className="grid gap-3">
+              <SummaryStat
+                icon={<CreditCard className="w-5 h-5" />}
+                label="Payments"
+                value={functionalPayment && guildPayment ? 'Complete' : 'Needs attention'}
+                tone={functionalPayment && guildPayment ? 'success' : 'warning'}
+              />
+              <SummaryStat
+                icon={<FileCheck2 className="w-5 h-5" />}
+                label="Academic verification"
+                value={academicReady ? 'Verified' : 'Incomplete'}
+                tone={academicReady ? 'success' : 'warning'}
+              />
+              <SummaryStat
+                icon={<ShieldCheck className="w-5 h-5" />}
+                label="Identity verification"
+                value={identityReady ? 'Verified' : 'Incomplete'}
+                tone={identityReady ? 'success' : 'warning'}
+              />
+            </div>
           </CardContent>
         </Card>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card variant="elevated">
+            <CardHeader noBorder>
+              <CardTitle size="sm">Payments Summary</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <SummaryPaymentCard
+                title="Functional Fees"
+                payment={functionalPayment}
+              />
+              <SummaryPaymentCard title="Guild Fees" payment={guildPayment} />
+            </CardContent>
+          </Card>
+
+          <Card variant="elevated">
+            <CardHeader noBorder>
+              <CardTitle size="sm">Verification Summary</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <VerificationSummaryCard
+                icon={<FileCheck2 className="w-5 h-5" />}
+                title="Academic Results"
+                status={academicReady ? 'Verified' : 'Incomplete'}
+                tone={academicReady ? 'success' : 'warning'}
+                details={[
+                  academicVerification?.s4_index_number
+                    ? `S.4 index: ${academicVerification.s4_index_number}`
+                    : 'S.4 index: Not provided',
+                  academicVerification?.s6_index_number
+                    ? `S.6 index: ${academicVerification.s6_index_number}`
+                    : 'S.6 index: Not provided',
+                  academicVerification?.verification_method
+                    ? `Method: ${formatVerificationMethod(
+                        academicVerification.verification_method
+                      )}`
+                    : 'Method: Not captured',
+                ]}
+              />
+
+              <VerificationSummaryCard
+                icon={<ShieldCheck className="w-5 h-5" />}
+                title="Identity Verification"
+                status={identityReady ? 'Verified' : 'Incomplete'}
+                tone={identityReady ? 'success' : 'warning'}
+                details={[
+                  `ID photo: ${
+                    verificationState?.step_4_photo === 'completed'
+                      ? 'Captured'
+                      : 'Pending'
+                  }`,
+                  `Liveness: ${
+                    verificationState?.step_5_liveness === 'completed'
+                      ? 'Passed'
+                      : 'Pending'
+                  }`,
+                  livenessVerification?.similarity_score != null
+                    ? `Face match score: ${Math.round(
+                        livenessVerification.similarity_score * 100
+                      )}%`
+                    : 'Face match score: Not available',
+                ]}
+              />
+            </CardContent>
+          </Card>
+        </div>
 
         <Card variant="elevated">
           <CardHeader noBorder>
-            <CardTitle size="sm">Payments Summary</CardTitle>
+            <CardTitle size="sm">Student Record Preview</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <SummaryPaymentCard
-              title="Functional Fees"
-              payment={functionalPayment}
-            />
-            <SummaryPaymentCard title="Guild Fees" payment={guildPayment} />
-          </CardContent>
-        </Card>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <PaymentDetailItem
+                label="Student Name"
+                value={student?.full_name || 'Unknown student'}
+                emphasis
+              />
+              <PaymentDetailItem
+                label="Email"
+                value={student?.email || 'No email'}
+              />
+              <PaymentDetailItem
+                label="Phone"
+                value={student?.phone || 'No phone number'}
+              />
+              <PaymentDetailItem
+                label="Application Number"
+                value={student?.application_number || 'Not linked'}
+              />
+              <PaymentDetailItem
+                label="Admission Number"
+                value={student?.admission_number || 'Not linked'}
+              />
+              <PaymentDetailItem
+                label="Programme"
+                value={student?.program_name || 'Not linked'}
+              />
+              <PaymentDetailItem
+                label="Faculty"
+                value={student?.faculty || 'Not linked'}
+              />
+              <PaymentDetailItem
+                label="Current Step"
+                value={`Step ${verificationState?.current_step || 6} of 6`}
+              />
+            </div>
 
-        <Card variant="elevated">
-          <CardHeader noBorder>
-            <CardTitle size="sm">Verification Summary</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <VerificationSummaryCard
-              icon={<FileCheck2 className="w-5 h-5" />}
-              title="Academic Results"
-              status={
-                verificationState?.step_3_academic === 'completed'
-                  ? 'Verified'
-                  : 'Incomplete'
-              }
-              tone={
-                verificationState?.step_3_academic === 'completed'
-                  ? 'success'
-                  : 'warning'
-              }
-              details={[
-                academicVerification?.s4_index_number
-                  ? `S.4: ${academicVerification.s4_index_number}`
-                  : 'S.4: Not provided',
-                academicVerification?.s6_index_number
-                  ? `S.6: ${academicVerification.s6_index_number}`
-                  : 'S.6: Not provided',
-                academicVerification?.verification_method
-                  ? `Method: ${academicVerification.verification_method.replace('_', ' ')}`
-                  : 'Method: Not captured',
-              ]}
-            />
-
-            <VerificationSummaryCard
-              icon={<ShieldCheck className="w-5 h-5" />}
-              title="Identity Verification"
-              status={
-                verificationState?.step_4_photo === 'completed' &&
-                verificationState?.step_5_liveness === 'completed'
-                  ? 'Verified'
-                  : 'Incomplete'
-              }
-              tone={
-                verificationState?.step_4_photo === 'completed' &&
-                verificationState?.step_5_liveness === 'completed'
-                  ? 'success'
-                  : 'warning'
-              }
-              details={[
-                `ID Photo: ${
-                  verificationState?.step_4_photo === 'completed'
-                    ? 'Captured'
-                    : 'Pending'
-                }`,
-                `Liveness: ${
-                  verificationState?.step_5_liveness === 'completed'
-                    ? 'Passed'
-                    : 'Pending'
-                }`,
-                livenessVerification?.similarity_score != null
-                  ? `Face match score: ${Math.round(
-                      livenessVerification.similarity_score * 100
-                    )}%`
-                  : 'Face match score: Not available',
-              ]}
-            />
-          </CardContent>
-        </Card>
-
-        <Card variant="bordered">
-          <CardHeader>
-            <CardTitle className="text-lg">Student Record Preview</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
-            <PaymentDetailItem
-              label="Student Name"
-              value={student?.full_name || 'Unknown student'}
-              emphasis
-            />
-            <PaymentDetailItem
-              label="Email"
-              value={student?.email || 'No email'}
-            />
-            <PaymentDetailItem
-              label="Phone"
-              value={student?.phone || 'No phone number'}
-            />
-            <PaymentDetailItem
-              label="Application Number"
-              value={student?.application_number || 'Not linked'}
-            />
-            <PaymentDetailItem
-              label="Admission Number"
-              value={student?.admission_number || 'Not linked'}
-            />
-            <PaymentDetailItem
-              label="Programme"
-              value={student?.program_name || 'Not linked'}
-            />
-            <PaymentDetailItem
-              label="Faculty"
-              value={student?.faculty || 'Not linked'}
-            />
-            <PaymentDetailItem
-              label="Current Step"
-              value={`Step ${verificationState?.current_step || 6} of 6`}
-            />
+            <CardSection className="rounded-[var(--radius-lg)] border border-[var(--avocado-100)] bg-[var(--avocado-25)] px-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[var(--avocado-700)] shadow-[var(--shadow-xs)]">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                    Submission outcome
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                    Once submitted, the student will receive a registration token
+                    and the record will be ready for downstream sync or exam-card
+                    integration.
+                  </p>
+                </div>
+              </div>
+            </CardSection>
           </CardContent>
         </Card>
 
         {!readyToSubmit && (
           <Alert variant="warning">
-            One or more required records are still incomplete. Please return to the
-            previous steps and finish them before final submission.
+            One or more required records are still incomplete. Please return to
+            the previous steps and finish them before final submission.
           </Alert>
         )}
 
-        <Button
-          size="xl"
-          fullWidth
-          onClick={submitRegistration}
-          isLoading={isSubmitting}
-          disabled={!readyToSubmit}
-          rightIcon={<Send className="w-5 h-5" />}
-        >
-          Submit Registration
-        </Button>
+        <Card className="overflow-hidden border-[var(--avocado-100)] bg-[linear-gradient(135deg,rgba(255,255,255,0.98),rgba(240,253,244,0.95))]">
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[var(--foreground)]">
+                  Ready to submit
+                </p>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  Final submission will mark this student as registered in the
+                  portal.
+                </p>
+              </div>
+
+              <div
+                className={`rounded-full px-4 py-2 text-sm font-medium ${
+                  readyToSubmit
+                    ? 'bg-green-100 text-green-700'
+                    : 'bg-amber-100 text-amber-700'
+                }`}
+              >
+                {readyToSubmit ? 'All checks complete' : 'Missing required items'}
+              </div>
+            </div>
+
+            <Button
+              size="xl"
+              fullWidth
+              onClick={submitRegistration}
+              isLoading={isSubmitting}
+              disabled={!readyToSubmit}
+              rightIcon={<Send className="w-5 h-5" />}
+            >
+              Submit Registration
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </RegistrationLayout>
   );
@@ -391,14 +444,16 @@ function SummaryPaymentCard({
 }) {
   const metadata = (payment?.metadata || {}) as Record<string, unknown>;
   const reference =
-    payment?.payment_reference || payment?.pesapal_tracking_id || payment?.pesapal_order_id;
+    payment?.payment_reference ||
+    payment?.pesapal_tracking_id ||
+    payment?.pesapal_order_id;
 
   return (
-    <Card className="bg-white border-[var(--border-subtle)]">
+    <Card className="border-[var(--border-subtle)] bg-white">
       <CardContent className="space-y-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[var(--avocado-50)] flex items-center justify-center">
-            <CreditCard className="w-5 h-5 text-[var(--avocado-600)]" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--avocado-50)] text-[var(--avocado-600)]">
+            <CreditCard className="w-5 h-5" />
           </div>
           <div className="flex-1">
             <p className="font-semibold text-[var(--foreground)]">{title}</p>
@@ -464,16 +519,16 @@ function VerificationSummaryCard({
   details: string[];
 }) {
   return (
-    <Card className="bg-white border-[var(--border-subtle)]">
+    <Card className="border-[var(--border-subtle)] bg-white">
       <CardContent className="space-y-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[var(--avocado-50)] flex items-center justify-center text-[var(--avocado-600)]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--avocado-50)] text-[var(--avocado-600)]">
             {icon}
           </div>
           <div className="flex-1">
             <p className="font-semibold text-[var(--foreground)]">{title}</p>
             <p className="text-sm text-[var(--muted)]">
-              Review the captured verification evidence below.
+              Review the captured evidence for this verification requirement.
             </p>
           </div>
           <StatusPill label={status} tone={tone} />
@@ -488,6 +543,40 @@ function VerificationSummaryCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function SummaryStat({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  tone: 'success' | 'warning';
+}) {
+  return (
+    <div className="rounded-[var(--radius-lg)] border border-white/80 bg-white/85 p-4 shadow-[var(--shadow-xs)]">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--avocado-50)] text-[var(--avocado-700)]">
+          {icon}
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">
+            {label}
+          </p>
+          <p
+            className={`mt-1 text-sm font-semibold ${
+              tone === 'success' ? 'text-green-700' : 'text-amber-700'
+            }`}
+          >
+            {value}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -509,4 +598,11 @@ function StatusPill({
       {label}
     </span>
   );
+}
+
+function formatVerificationMethod(method: string) {
+  return method
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
 }

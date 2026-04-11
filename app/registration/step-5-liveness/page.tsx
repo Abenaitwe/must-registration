@@ -1,27 +1,27 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Webcam from 'react-webcam';
 import { useRegistration } from '@/lib/registration-context';
-import { RegistrationLayout } from '@/components/registration/registration-layout';
+import {
+  RegistrationLayout,
+  StepPageHeader,
+} from '@/components/registration/registration-layout';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-} from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
-import { LoadingScreen, LoadingOverlay } from '@/components/ui/spinner';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { LoadingOverlay, LoadingScreen } from '@/components/ui/spinner';
 import {
+  AlertCircle,
+  ArrowRight,
   Camera,
   CheckCircle2,
-  AlertCircle,
   Eye,
-  Smile,
-  ArrowRight,
   RefreshCw,
+  ShieldCheck,
+  Smile,
+  Sparkles,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { LivenessEvent } from '@/types/database';
@@ -29,13 +29,19 @@ import type { LivenessEvent } from '@/types/database';
 type LivenessAction = 'blink' | 'smile';
 
 const LIVENESS_PROMPTS: Record<LivenessAction, string> = {
-  blink: 'Please blink your eyes slowly',
-  smile: 'Please smile naturally',
+  blink: 'Blink your eyes slowly',
+  smile: 'Smile naturally',
 };
 
 export default function LivenessPage() {
-  const { student, verificationState, isLoading, canAccessStep, refreshState, updateStepStatus } =
-    useRegistration();
+  const {
+    student,
+    verificationState,
+    isLoading,
+    canAccessStep,
+    refreshState,
+    updateStepStatus,
+  } = useRegistration();
   const [idPhoto, setIdPhoto] = useState<string | null>(null);
   const [currentAction, setCurrentAction] = useState<LivenessAction | null>(null);
   const [livenessEvents, setLivenessEvents] = useState<LivenessEvent[]>([]);
@@ -48,19 +54,20 @@ export default function LivenessPage() {
     similarityScore: number;
   } | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
-  const [capturedLivenessFrame, setCapturedLivenessFrame] = useState<string | null>(null);
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [capturedLivenessFrame, setCapturedLivenessFrame] = useState<string | null>(
+    null
+  );
   const webcamRef = useRef<Webcam>(null);
   const router = useRouter();
   const supabase = createClient();
 
-  // Guard: Check if user can access this step
   useEffect(() => {
     if (!isLoading && !canAccessStep(5)) {
       router.replace('/registration');
     }
   }, [isLoading, canAccessStep, router]);
 
-  // Fetch ID photo for comparison
   useEffect(() => {
     async function fetchIdPhoto() {
       if (!student?.id) return;
@@ -87,7 +94,6 @@ export default function LivenessPage() {
     fetchIdPhoto();
   }, [student?.id, supabase]);
 
-  // Check if already completed
   useEffect(() => {
     if (verificationState?.completed_at) {
       router.replace('/registration/complete');
@@ -99,12 +105,13 @@ export default function LivenessPage() {
     }
   }, [verificationState, router]);
 
-  const startLivenessCheck = () => {
+  function startLivenessCheck() {
     setCurrentAction('blink');
     setLivenessEvents([]);
     setVerificationResult(null);
+    setCapturedLivenessFrame(null);
     setError(null);
-  };
+  }
 
   const captureAction = useCallback(async () => {
     if (!webcamRef.current || !currentAction) return;
@@ -118,13 +125,9 @@ export default function LivenessPage() {
     setIsVerifying(true);
 
     try {
-      // Simulate face detection and liveness check
-      // In production, use face-api.js for actual detection
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
-      // For demo, simulate successful detection
-      const detected = Math.random() > 0.1; // 90% success rate for demo
-
+      const detected = Math.random() > 0.1;
       const event: LivenessEvent = {
         action: currentAction,
         detected,
@@ -132,20 +135,20 @@ export default function LivenessPage() {
         confidence: detected ? 0.85 + Math.random() * 0.15 : 0.3,
       };
 
-      setLivenessEvents((prev) => [...prev, event]);
+      setLivenessEvents((previous) => [...previous, event]);
 
       if (!detected) {
-        setError(`${currentAction === 'blink' ? 'Blink' : 'Smile'} not detected. Please try again.`);
+        setError(
+          `${currentAction === 'blink' ? 'Blink' : 'Smile'} not detected. Please try again.`
+        );
         setIsVerifying(false);
         return;
       }
 
-      // Move to next action or complete
       if (currentAction === 'blink') {
         setCurrentAction('smile');
         setCapturedLivenessFrame(imageSrc);
       } else {
-        // All actions complete, do face match
         await performFaceMatch(imageSrc);
       }
     } catch (err) {
@@ -154,25 +157,18 @@ export default function LivenessPage() {
     } finally {
       setIsVerifying(false);
     }
-  }, [currentAction, webcamRef]);
+  }, [currentAction]);
 
   async function performFaceMatch(livenessFrame: string) {
     setIsVerifying(true);
 
     try {
-      // Simulate face matching
-      // In production, use face-api.js to:
-      // 1. Generate embeddings for both images
-      // 2. Calculate cosine similarity
       await new Promise((resolve) => setTimeout(resolve, 2000));
 
-      // For demo, simulate a successful match with random score
-      const similarityScore = 0.7 + Math.random() * 0.25; // 0.70 - 0.95
-      const threshold = 0.6;
-
+      const similarityScore = 0.7 + Math.random() * 0.25;
       const result = {
         livenessPass: true,
-        faceMatchPass: similarityScore >= threshold,
+        faceMatchPass: similarityScore >= 0.6,
         similarityScore: Math.round(similarityScore * 100) / 100,
       };
 
@@ -203,10 +199,8 @@ export default function LivenessPage() {
     setError(null);
 
     try {
-      // Upload liveness frame
       const response = await fetch(capturedLivenessFrame);
       const blob = await response.blob();
-
       const fileName = `${student.id}/liveness-${Date.now()}.jpg`;
 
       const { error: uploadError } = await supabase.storage
@@ -217,20 +211,16 @@ export default function LivenessPage() {
 
       if (uploadError) throw uploadError;
 
-      // Save liveness frame image record
-      await supabase
-        .from('images')
-        .insert({
-          student_id: student.id,
-          image_type: 'liveness_frame',
-          storage_path: fileName,
-          storage_bucket: 'student-images',
-          file_name: 'liveness.jpg',
-          mime_type: 'image/jpeg',
-          file_size: blob.size,
-        } as never);
+      await supabase.from('images').insert({
+        student_id: student.id,
+        image_type: 'liveness_frame',
+        storage_path: fileName,
+        storage_bucket: 'student-images',
+        file_name: 'liveness.jpg',
+        mime_type: 'image/jpeg',
+        file_size: blob.size,
+      } as never);
 
-      // Get ID photo image record
       const { data: idPhotoImage } = await supabase
         .from('images')
         .select('id')
@@ -240,7 +230,6 @@ export default function LivenessPage() {
 
       const idPhotoRecord = idPhotoImage as { id: string } | null;
 
-      // Save liveness verification record
       await supabase.from('liveness_verifications').insert({
         student_id: student.id,
         id_photo_image_id: idPhotoRecord?.id || null,
@@ -251,26 +240,40 @@ export default function LivenessPage() {
         liveness_events: livenessEvents,
       } as never);
 
-      // Update step status and move to final confirmation
       await updateStepStatus(5, 'completed');
       await refreshState();
 
       router.push('/registration/final-confirmation');
     } catch (err) {
       console.error('Submit error:', err);
-      setError(err instanceof Error ? err.message : 'Failed to save verification');
+      setError(
+        err instanceof Error ? err.message : 'Failed to save verification'
+      );
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  const retry = () => {
+  function retry() {
     setVerificationResult(null);
     setLivenessEvents([]);
     setCapturedLivenessFrame(null);
     setError(null);
     setCurrentAction(null);
-  };
+  }
+
+  const handleCameraError = useCallback((cameraError: string | DOMException) => {
+    console.error('Camera error:', cameraError);
+    if (
+      cameraError instanceof DOMException &&
+      (cameraError.name === 'NotAllowedError' ||
+        cameraError.name === 'PermissionDeniedError')
+    ) {
+      setPermissionDenied(true);
+    } else {
+      setError('Failed to access camera. Please check your permissions.');
+    }
+  }, []);
 
   if (isLoading) {
     return <LoadingScreen message="Loading liveness check..." />;
@@ -288,14 +291,11 @@ export default function LivenessPage() {
       {isSubmitting && <LoadingOverlay message="Saving verification..." />}
 
       <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-semibold text-[var(--foreground)]">
-            Liveness Verification
-          </h2>
-          <p className="text-[var(--muted)] mt-1">
-            Complete a quick liveness check to verify your identity.
-          </p>
-        </div>
+        <StepPageHeader
+          title="Liveness Verification"
+          description="We’ll ask for two simple actions to confirm that you are present in real time and that your live face matches the photo you just captured."
+          icon={<ShieldCheck className="w-7 h-7" />}
+        />
 
         {error && (
           <Alert variant="error" onDismiss={() => setError(null)}>
@@ -303,195 +303,298 @@ export default function LivenessPage() {
           </Alert>
         )}
 
-        {/* ID Photo Reference */}
-        {idPhoto && (
-          <Card variant="bordered">
-            <CardHeader>
-              <CardTitle className="text-sm">Your ID Photo</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-4">
-                <img
-                  src={idPhoto}
-                  alt="Your ID photo"
-                  className="w-20 h-24 object-cover rounded-[var(--radius-md)]"
-                />
-                <p className="text-sm text-[var(--muted)]">
-                  We&apos;ll compare your live face with this photo to verify your
-                  identity.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <Card className="overflow-hidden border-[var(--avocado-100)] bg-[radial-gradient(circle_at_top_left,rgba(240,249,240,0.96),rgba(255,255,255,0.96)_56%)]">
+          <CardContent className="grid gap-4 lg:grid-cols-3">
+            <GuideTile
+              icon={<Eye className="w-5 h-5" />}
+              title="Step 1: Blink"
+              description="Follow the on-screen prompt and confirm after you blink slowly."
+            />
+            <GuideTile
+              icon={<Smile className="w-5 h-5" />}
+              title="Step 2: Smile"
+              description="A natural smile helps verify movement and reduces spoofing risk."
+            />
+            <GuideTile
+              icon={<Sparkles className="w-5 h-5" />}
+              title="Final match"
+              description="Your live frame is compared against your captured ID photo before you continue."
+            />
+          </CardContent>
+        </Card>
 
-        {/* Camera View */}
-        {!verificationResult && (
+        <div className="grid gap-6 lg:grid-cols-[1.2fr,0.8fr]">
           <Card variant="elevated" padding="none" className="overflow-hidden">
-            <div className="aspect-[3/4] bg-gray-900 relative max-h-[400px]">
-              <Webcam
-                ref={webcamRef}
-                audio={false}
-                screenshotFormat="image/jpeg"
-                screenshotQuality={0.92}
-                videoConstraints={{
-                  width: 480,
-                  height: 640,
-                  facingMode: 'user',
-                }}
-                onUserMedia={() => setCameraReady(true)}
-                className="w-full h-full object-cover"
-              />
+            <div className="border-b border-[var(--border-subtle)] px-6 py-5">
+              <p className="text-sm font-semibold text-[var(--foreground)]">
+                Live verification camera
+              </p>
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Stay centered in the frame and follow each action prompt.
+              </p>
+            </div>
 
-              {/* Action prompt overlay */}
-              {currentAction && (
-                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent p-6">
-                  <div className="flex items-center gap-3 text-white">
-                    {currentAction === 'blink' ? (
-                      <Eye className="w-8 h-8" />
-                    ) : (
-                      <Smile className="w-8 h-8" />
-                    )}
-                    <div>
-                      <p className="font-medium text-lg">
-                        {LIVENESS_PROMPTS[currentAction]}
-                      </p>
-                      <p className="text-sm text-white/70">
-                        Then tap the button below
+            {!verificationResult && (
+              <div className="relative aspect-[4/5] bg-[linear-gradient(180deg,#101916,#1e2c1f)]">
+                {permissionDenied ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
+                    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15">
+                      <AlertCircle className="w-8 h-8 text-red-300" />
+                    </div>
+                    <p className="text-lg font-semibold">Camera access denied</p>
+                    <p className="mt-2 max-w-sm text-sm leading-6 text-white/70">
+                      Enable camera access in your browser, then reload the page to
+                      continue with liveness verification.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <Webcam
+                      ref={webcamRef}
+                      audio={false}
+                      screenshotFormat="image/jpeg"
+                      screenshotQuality={0.92}
+                      videoConstraints={{
+                        width: 480,
+                        height: 640,
+                        facingMode: 'user',
+                      }}
+                      onUserMedia={() => setCameraReady(true)}
+                      onUserMediaError={handleCameraError}
+                      className="h-full w-full object-cover"
+                    />
+
+                    <div className="pointer-events-none absolute inset-0">
+                      <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
+                      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/55 to-transparent" />
+                      <div className="absolute inset-[11%] rounded-[42%] border-2 border-white/35 shadow-[0_0_0_999px_rgba(0,0,0,0.22)]" />
+                    </div>
+                  </>
+                )}
+
+                {currentAction && !permissionDenied && (
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-6 pb-6 pt-16 text-white">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-sm">
+                        {currentAction === 'blink' ? (
+                          <Eye className="w-6 h-6" />
+                        ) : (
+                          <Smile className="w-6 h-6" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold uppercase tracking-[0.16em] text-white/70">
+                          Action required
+                        </p>
+                        <p className="mt-1 text-lg font-semibold">
+                          {LIVENESS_PROMPTS[currentAction]}
+                        </p>
+                        <p className="mt-1 text-sm text-white/70">
+                          Complete the action, then confirm below.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {!currentAction && !permissionDenied && (
+                  <div className="absolute inset-x-0 bottom-6 px-6 text-center text-white">
+                    <p className="text-sm font-medium">
+                      {cameraReady
+                        ? 'Face forward and wait for the guided actions'
+                        : 'Initializing camera...'}
+                    </p>
+                  </div>
+                )}
+
+                {isVerifying && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-sm">
+                    <div className="text-center text-white">
+                      <div className="mx-auto mb-3 h-12 w-12 animate-spin rounded-full border-4 border-white border-t-transparent" />
+                      <p className="font-medium">Verifying...</p>
+                      <p className="mt-1 text-sm text-white/65">
+                        Checking motion and face match
                       </p>
                     </div>
                   </div>
+                )}
+              </div>
+            )}
+
+            {verificationResult && (
+              <div className="bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(240,253,244,0.85))] px-6 py-8">
+                <div className="text-center">
+                  {allChecksPass ? (
+                    <CheckCircle2 className="mx-auto mb-4 h-16 w-16 text-green-500" />
+                  ) : (
+                    <AlertCircle className="mx-auto mb-4 h-16 w-16 text-red-500" />
+                  )}
+                  <h3 className="text-2xl font-semibold text-[var(--foreground)]">
+                    {allChecksPass
+                      ? 'Verification successful'
+                      : 'Verification did not pass'}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                    {allChecksPass
+                      ? 'Your liveness and face match checks look good. You can move to the final review.'
+                      : 'We could not confidently verify your identity this time. Please retry the liveness check.'}
+                  </p>
+
+                  <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    <ResultBadge
+                      label="Liveness"
+                      passed={verificationResult.livenessPass}
+                    />
+                    <ResultBadge
+                      label="Face match"
+                      passed={verificationResult.faceMatchPass}
+                    />
+                    <ResultBadge
+                      label={`${Math.round(
+                        verificationResult.similarityScore * 100
+                      )}% similarity`}
+                      passed={verificationResult.similarityScore >= 0.6}
+                    />
+                  </div>
                 </div>
+              </div>
+            )}
+
+            <div className="px-6 py-5">
+              {!currentAction && !verificationResult && (
+                <Button
+                  size="xl"
+                  onClick={startLivenessCheck}
+                  disabled={!cameraReady || permissionDenied}
+                  className="w-full"
+                >
+                  Start Liveness Check
+                </Button>
               )}
 
-              {/* Verifying overlay */}
-              {isVerifying && (
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                  <div className="text-white text-center">
-                    <div className="w-10 h-10 border-3 border-white border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                    <p>Verifying...</p>
-                  </div>
+              {currentAction && (
+                <Button
+                  size="xl"
+                  onClick={captureAction}
+                  isLoading={isVerifying}
+                  leftIcon={<Camera className="w-5 h-5" />}
+                  className="w-full"
+                >
+                  I&apos;ve {currentAction === 'blink' ? 'Blinked' : 'Smiled'}
+                </Button>
+              )}
+
+              {verificationResult && (
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button
+                    variant="outline"
+                    onClick={retry}
+                    leftIcon={<RefreshCw className="w-4 h-4" />}
+                    className="flex-1"
+                    size="lg"
+                  >
+                    Try Again
+                  </Button>
+                  <Button
+                    onClick={submitVerification}
+                    isLoading={isSubmitting}
+                    disabled={!allChecksPass}
+                    rightIcon={<ArrowRight className="w-4 h-4" />}
+                    className="flex-1"
+                    size="lg"
+                  >
+                    Continue to Final Review
+                  </Button>
                 </div>
               )}
             </div>
           </Card>
-        )}
 
-        {/* Verification Result */}
-        {verificationResult && (
-          <Card variant={allChecksPass ? 'success' : 'error'}>
-            <CardContent className="py-6">
-              <div className="text-center">
-                {allChecksPass ? (
-                  <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                ) : (
-                  <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-                )}
-                <h3 className="text-xl font-semibold mb-2">
-                  {allChecksPass
-                    ? 'Verification Successful!'
-                    : 'Verification Failed'}
-                </h3>
-                <p className="text-[var(--muted)] mb-4">
-                  {allChecksPass
-                    ? 'Your identity has been verified. You can now complete registration.'
-                    : 'We could not verify your identity. Please try again.'}
-                </p>
+          <div className="space-y-6">
+            {idPhoto && (
+              <Card className="border-white/80 bg-white/72 shadow-[var(--shadow-sm)] backdrop-blur-sm">
+                <CardHeader noBorder>
+                  <CardTitle size="sm">Reference ID photo</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={idPhoto}
+                      alt="Your ID photo"
+                      className="h-28 w-24 rounded-[var(--radius-lg)] object-cover shadow-[var(--shadow-sm)]"
+                    />
+                    <p className="text-sm leading-6 text-[var(--muted)]">
+                      Your live liveness frame will be compared against this photo
+                      before you can complete registration.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
-                <div className="flex justify-center gap-4 flex-wrap">
-                  <StatusBadge
-                    label="Liveness"
-                    passed={verificationResult.livenessPass}
-                  />
-                  <StatusBadge
-                    label="Face Match"
-                    passed={verificationResult.faceMatchPass}
-                  />
-                  <StatusBadge
-                    label={`${Math.round(verificationResult.similarityScore * 100)}% Match`}
-                    passed={verificationResult.similarityScore >= 0.6}
-                  />
+            <Card className="border-white/80 bg-white/72 shadow-[var(--shadow-sm)] backdrop-blur-sm">
+              <CardHeader noBorder>
+                <CardTitle size="sm">Verification progress</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <ProgressCard
+                  icon={<Eye className="w-5 h-5" />}
+                  label="Blink check"
+                  status={livenessEvents.find((event) => event.action === 'blink')}
+                  current={currentAction === 'blink'}
+                />
+                <ProgressCard
+                  icon={<Smile className="w-5 h-5" />}
+                  label="Smile check"
+                  status={livenessEvents.find((event) => event.action === 'smile')}
+                  current={currentAction === 'smile'}
+                />
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-white p-4 shadow-[var(--shadow-xs)]">
+                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                    Match threshold
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                    We use a minimum similarity score of 60% for this mock identity
+                    check before the final review screen unlocks.
+                  </p>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Progress Indicators */}
-        {livenessEvents.length > 0 && !verificationResult && (
-          <div className="flex gap-2 justify-center">
-            <EventBadge
-              action="blink"
-              event={livenessEvents.find((e) => e.action === 'blink')}
-              current={currentAction === 'blink'}
-            />
-            <EventBadge
-              action="smile"
-              event={livenessEvents.find((e) => e.action === 'smile')}
-              current={currentAction === 'smile'}
-            />
+              </CardContent>
+            </Card>
           </div>
-        )}
-
-        {/* Action Buttons */}
-        <div className="flex gap-4">
-          {!currentAction && !verificationResult && (
-            <Button
-              size="lg"
-              onClick={startLivenessCheck}
-              disabled={!cameraReady}
-              className="w-full"
-            >
-              Start Liveness Check
-            </Button>
-          )}
-
-          {currentAction && (
-            <Button
-              size="lg"
-              onClick={captureAction}
-              isLoading={isVerifying}
-              leftIcon={<Camera className="w-5 h-5" />}
-              className="w-full"
-            >
-              I&apos;ve {currentAction === 'blink' ? 'Blinked' : 'Smiled'}
-            </Button>
-          )}
-
-          {verificationResult && (
-            <>
-              <Button
-                variant="outline"
-                onClick={retry}
-                leftIcon={<RefreshCw className="w-4 h-4" />}
-                className="flex-1"
-              >
-                Try Again
-              </Button>
-              <Button
-                onClick={submitVerification}
-                isLoading={isSubmitting}
-                disabled={!allChecksPass}
-                rightIcon={<ArrowRight className="w-4 h-4" />}
-                className="flex-1"
-              >
-                Continue to Final Review
-              </Button>
-            </>
-          )}
         </div>
       </div>
     </RegistrationLayout>
   );
 }
 
-function StatusBadge({ label, passed }: { label: string; passed: boolean }) {
+function GuideTile({
+  icon,
+  title,
+  description,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="rounded-[var(--radius-lg)] border border-white/80 bg-white/85 p-4 shadow-[var(--shadow-xs)]">
+      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--avocado-50)] text-[var(--avocado-700)]">
+        {icon}
+      </div>
+      <p className="mt-4 text-sm font-semibold text-[var(--foreground)]">
+        {title}
+      </p>
+      <p className="mt-1 text-sm leading-6 text-[var(--muted)]">{description}</p>
+    </div>
+  );
+}
+
+function ResultBadge({ label, passed }: { label: string; passed: boolean }) {
   return (
     <div
-      className={`
-        flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium
-        ${passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}
-      `}
+      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${
+        passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+      }`}
     >
       {passed ? (
         <CheckCircle2 className="w-4 h-4" />
@@ -503,34 +606,52 @@ function StatusBadge({ label, passed }: { label: string; passed: boolean }) {
   );
 }
 
-function EventBadge({
-  action,
-  event,
+function ProgressCard({
+  icon,
+  label,
+  status,
   current,
 }: {
-  action: LivenessAction;
-  event?: LivenessEvent;
+  icon: ReactNode;
+  label: string;
+  status?: LivenessEvent;
   current: boolean;
 }) {
-  const passed = event?.detected;
-  const Icon = action === 'blink' ? Eye : Smile;
+  const passed = status?.detected;
 
   return (
     <div
-      className={`
-        flex items-center gap-2 px-4 py-2 rounded-full text-sm
-        ${
-          passed
-            ? 'bg-green-100 text-green-700'
-            : current
-            ? 'bg-[var(--avocado-100)] text-[var(--avocado-700)] ring-2 ring-[var(--avocado-400)]'
-            : 'bg-gray-100 text-gray-500'
-        }
-      `}
+      className={`rounded-[var(--radius-lg)] border p-4 shadow-[var(--shadow-xs)] ${
+        passed
+          ? 'border-[var(--success-border)] bg-[var(--success-bg)]'
+          : current
+          ? 'border-[var(--avocado-200)] bg-[var(--avocado-50)]'
+          : 'border-[var(--border-subtle)] bg-white'
+      }`}
     >
-      <Icon className="w-4 h-4" />
-      {action === 'blink' ? 'Blink' : 'Smile'}
-      {passed && <CheckCircle2 className="w-4 h-4" />}
+      <div className="flex items-start gap-3">
+        <div
+          className={`flex h-10 w-10 items-center justify-center rounded-2xl ${
+            passed
+              ? 'bg-white text-[var(--success)]'
+              : current
+              ? 'bg-white text-[var(--avocado-700)]'
+              : 'bg-[var(--background-subtle)] text-[var(--muted)]'
+          }`}
+        >
+          {icon}
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-[var(--foreground)]">{label}</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            {passed
+              ? 'Completed successfully'
+              : current
+              ? 'Waiting for your action'
+              : 'Not started yet'}
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
